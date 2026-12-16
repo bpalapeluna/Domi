@@ -1,0 +1,44 @@
+# MEMORY
+
+## Context
+- Project "Domi" = hair clip gift for the user's friend Domi. The Tamagotchi pet character is Rocco, the black curly poodle they share (assets and symbols use Rocco).
+
+## 2026-12-11 — Project start: T-Display hair clip
+- Work: contract written in docs/architecture.md; firmware (src/) and web UI (web/) built by two parallel subagents against it.
+- Challenge: phone control on iOS without an app → Wi-Fi AP + captive portal (docs/decisions.md).
+- Challenge: Spanish accents on built-in fonts → font table flags `latin1`; firmware transliterates for ASCII-only fonts.
+- Result: `pio run` OK (flash 84 %, RAM 19 %); `node --check` OK on web/*.js; UI tested in browser mock mode. Not yet tested on hardware.
+- Challenge: LovyanGFX 1.2.7 fails on Arduino core 3.x (VSPI_HOST, i2s_port_t) → pinned 1.3.1. Toolchain gnu23 breaks `typedef bool` in lgfx_qrcode.c → fix_c_std.py pre-script.
+- Challenge: accents → only IPA Gothic/Mincho and efont have Latin-1 glyphs; IPA fonts cost ~800 KB flash.
+
+## 2026-12-11 — Bug: image backgrounds rendered black
+- Cause: runtime malloc(64.8 KB) for the image cache failed (heap largest block ~47 KB after Wi-Fi + 64.8 KB sprite); renderer never retried.
+- Fix: image cache = 5 row bands of 12,960 B allocated at boot right after the sprite (src/images.cpp, imageDraw()); renderer retries load once/s. Static .bss buffer was tried: overflows dram0.bss by ~3 KB.
+- Boot heap now free=72744 largest=21492 → any single allocation > ~21 KB will fail (keep JSON bodies/docs small).
+
+## 2026-12-11 — Bug: web UI extremely slow after the RAM-band fix
+- Cause: 64.8 KB image bands left heap free ~72 KB / largest ~21 KB → NetworkClient write() errno 11, pages crawl.
+- Fix: images moved to a raw flash partition (`images`, 15 x 64 KB slots), drawn via esp_partition_mmap → zero RAM. Heap back to free ~139 KB. Partition table change wiped LittleFS once (expected).
+- Lesson: on classic ESP32 with Wi-Fi AP + 64.8 KB sprite there is NO room for another full-frame RAM buffer. Use flash mmap for large read-only assets.
+- App partition at ~94 % (2.75 MB) → little headroom; dropping a big IPA font (~400 KB) is the escape hatch.
+
+## 2026-12-11 - Buttons simplified, sleep = true power off
+- Left short = next; right hold 2 s = power off with "Apagando..." feedback. Brightness cycling, Wi-Fi toggle removed; brightness fixed 255.
+- New src/sleep.cpp: radios off, panel sleep, GPIO4/14 held low (rtc_gpio_hold_en), ext1 ALL_LOW wake, RTC domains off, 1 s hold check on wake. Not yet measured on hardware (no button press / current measurement possible in session).
+
+## 2026-12-11 - Pet sprites (Tamagotchi-style) for the user's dog
+- Work: hand-authored 32x32 indexed pixel art (16-colour palette) of the black curly poodle puppy; 8 states / 26 frames (idle, happy, eat, sleep, sad, sick, walk, hungry). Source of truth = character grids in tools/pixelart/domi_sprites.py; it generates assets/domi/ (sheets, GIFs, preview.html) and src/domi_sprites.h (4bpp frames + RGB565 palette, ~13.3 KB flash). Not wired into firmware yet.
+- Challenge: black dog on dark screens → 1px outline + top-left rim light + highlight curl clusters. First pass read as a "gravel block"; fixed with round scalloped head silhouette, separate ear lobes, no dark face mask.
+- Weak spots: sleep pose low contrast, walk muzzle blocky.
+
+## 2026-12-12 - Christmas tree background (bg "xmas")
+- Work: ASCII HTML Reel animation ported to firmware as a 1 px point-cloud background (user choice: pixels, new bg, portrait). Web: "🎄 Árbol navideño" bg + "🎄 Árbol" preset. Browser preview in christmas_tree/.
+- Challenge: no RAM for point arrays or a z-buffer (heap largest ~47 KB) → points precomputed by tools/xmas/gen_xmas.py into const flash (+46 KB flash, +1.3 KB RAM); depth via 3 bucket passes.
+- Result: `pio run` OK, flash 95.6 % (was 94.0 %) → ~120 KB app headroom left. Not tested on hardware (frame time estimated 5-8 ms).
+- 2026-12-12 follow-up: user wanted no rebuild loop → build plays once (tl = min(t, 12 s)), then tree only rotates. Playlist cycling back to the message replays the build.
+
+## 2026-12-13 — Rocco and external BLE editor
+- Regenerated 26 Rocco frames across eight states. Domi remains the project name and existing image magic. The unused pet header stays out of the firmware.
+- Replaced the embedded UI, AP, DNS and HTTP with static HTTPS files and NimBLE-Arduino 2.6.0. Hold left for 1 s to advertise for 60 s. Safari on iOS is unsupported.
+- Challenge: avoid frame-sized buffers and broken playlists on failed uploads → send RGB565 chunks through a bounded queue, write free slots header-last, validate references, rename temporary config and then prune. Photos stay in the tab until selected. Physical discovery is not authentication.
+- Verified PlatformIO build (79.1% app flash, 15.3% static RAM), pnpm tests and Chromium with simulated GATT. No identified classic T-Display available for flashing. Runtime heap, range and real transfers remain unverified.

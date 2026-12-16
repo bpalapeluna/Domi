@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Árbol navideño 135x240</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0f17; overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center; }
+  canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
+</style>
+</head>
+<body>
+<canvas id="c" width="135" height="240"></canvas>
+<script src="./xmas_points.js"></script>
+<script>
+'use strict';
+/* Faithful port of src/xmas*.cpp (fixed-point, 3 depth passes, no z-buffer). Keys: R restart, Space pause. ?t=9.5 start second. */
+const W = 135, H = 240, BG = 0x0B0F17;
+const BUILD_MS = 12000, ROT_MS = 20000, FADE_MS = 300, POP_MS = 250, TILT = 0.25;
+const X = window.XMAS, P = X.points, ORN = X.ornaments, PRE = X.presents, NPTS = P.length / 5;
+const CAM256 = 40 * 256;
+
+/* ---- integer/colour helpers (C semantics) ---- */
+const lround = (v) => (v < 0 ? -Math.round(-v) : Math.round(v));
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const idiv = (a, b) => Math.trunc(a / b);
+const hash32 = (x) => {
+  x = (x ^ (x >>> 16)) >>> 0; x = Math.imul(x, 0x7feb352d) >>> 0; x = (x ^ (x >>> 15)) >>> 0;
+  x = Math.imul(x, 0x846ca68b) >>> 0; return (x ^ (x >>> 16)) >>> 0;
+};
+const rgb565 = (c) => ((c >> 8) & 0xF800) | ((c >> 5) & 0x07E0) | ((c >> 3) & 0x001F);
+const blend888 = (a, b, t) => {
+  let out = 0;
+  for (let s = 16; s >= 0; s -= 8) { const ca = (a >> s) & 255, cb = (b >> s) & 255; out |= (ca + idiv((cb - ca) * t, 255)) << s; }
+  return out >>> 0;
+};
+const sinTab = Uint8Array.from({ length: 256 }, (_, i) => Math.trunc(127.5 + 127.5 * Math.sin(i * 2 * Math.PI / 256)));
+const xsin = (p) => sinTab[p & 255];
+const easeOutBack = (x) => { x = clamp(x, 0, 1) - 1; return 1 + 3.5 * x * x * x + 2.5 * x * x; };
+
+/* ---- shade LUT: 8 levels per material (RGB565) ---- */
+const pal565 = X.palette.map((h) => rgb565(parseInt(h.slice(1), 16)));
+const lut = pal565.map((c) => Array.from({ length: 8 }, (_, l) => {
+  const f = 38 + idiv(218 * l, 7);
+  return ((((c >> 11) & 31) * f >> 8) << 11) | ((((c >> 5) & 63) * f >> 8) << 5) | ((c & 31) * f >> 8);
+}));
+const shade = (m, l) => lut[m][clamp(l, 0, 7)];
+
+/* ---- software framebuffer ---- */
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const img = ctx.createImageData(W, H), buf = new Uint32Array(img.data.buffer);
+const to888 = (c) => { const r = (c >> 11) & 31, g = (c >> 5) & 63, b = c & 31; return (255 << 24) | (((b << 3) | (b >> 2)) << 16) | (((g << 2) | (g >> 4)) << 8) | ((r << 3) | (r >> 2)); };
+const plot = (x, y, c) => { if (x >= 0 && x < W && y >= 0 && y < H) buf[y * W + x] = to888(c); };
+function fillCircle(cx, cy, r, c) { for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r + r / 2) plot(cx + x, cy + y, c); }
+function drawCircle(cx, cy, r, c) { for (let a = 0; a < 64; a++) plot(cx + lround(r * Math.cos(a * Math.PI / 32)), cy + lround(r * Math.sin(a * Math.PI / 32)), c); }
+function line(x0, y0, x1, y1, c) {
+  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+  let err = dx + dy;
+  for (let n = 0; n < 2000; n++) {
+    plot(x0, y0, c); if (x0 === x1 && y0 === y1) break;
+    const e2 = 2 * err; if (e2 >= dy) { err += dy; x0 += sx; } if (e2 <= dx) { err += dx; y0 += sy; }
+  }
+}
+function tri(ax, ay, bx, by, cx, cy, c) {
+  const d = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
+  if (!d) { line(ax, ay, bx, by, c); line(bx, by, cx, cy, c); return; }
+  for (let y = Math.min(ay, by, cy); y <= Math.max(ay, by, cy); y++) for (let x = Math.min(ax, bx, cx); x <= Math.max(ax, bx, cx); x++) {
+    const w0 = ((bx - ax) * (y - ay) - (x - ax) * (by - ay)) / d, w1 = ((x - ax) * (cy - ay) - (cx - ax) * (y - ay)) / d, w2 = 1 - w0 - w1;
+    if (w0 >= -0.02 && w1 >= -0.02 && w2 >= -0.02) plot(x, y, c);
+  }
+}
+
+/* ---- camera (xmas_internal.h) ---- */
+const scale = () => Math.min(0.92 * H / ((X.topY - X.floorY) / 256), 0.97 * W / 12.76);
+function makeCam(t) {
+  const th = 2 * Math.PI * (t % ROT_MS) / ROT_MS;
+  return { c: lround(Math.cos(th) * 256), s: lround(Math.sin(th) * 256), ct: lround(Math.cos(TILT) * 256), st: lround(Math.sin(TILT) * 256),
+    k16: lround(scale() * 40 * 16), cx: W >> 1, cy: (H >> 1) - idiv(H, 60), yc: idiv(X.topY + X.floorY, 2), edge: 512 };
+}
+function project(k, x, y, z) {
+  const x1 = (x * k.c + z * k.s) >> 8, z1 = (z * k.c - x * k.s) >> 8, y1 = y - k.yc;
+  const y2 = (y1 * k.ct - z1 * k.st) >> 8, z2 = (y1 * k.st + z1 * k.ct) >> 8, den = (CAM256 - z2) << 4;
+  return { sx: k.cx + idiv(x1 * k.k16, den), sy: k.cy - idiv(y2 * k.k16, den), z1, den };
+}
+const bucket = (k, z1) => (z1 < -k.edge ? 0 : z1 > k.edge ? 2 : 1);
+const depthLevel = (z1) => idiv(181240 + 91 * clamp(z1 + 1536, 0, 3072), 61440);
+
+/* ---- background + snow (xmas_scene.cpp) ---- */
+function drawFloor(k, col) {
+  for (let ring = 1; ring <= 3; ring++) {
+    let prev = null;
+    for (let j = 0; j <= 24; j++) {
+      const a = idiv(j * 256, 24), r = ring * 640;
+      const q = project(k, (r * (xsin(a + 64) - 128)) >> 7, X.floorY, (r * (xsin(a) - 128)) >> 7);
+      if (prev) line(prev.sx, prev.sy, q.sx, q.sy, col);
+      prev = q;
+    }
+  }
+  for (let j = 0; j < 12; j++) {
+    const a = idiv(j * 256, 12), cx = xsin(a + 64) - 128, cz = xsin(a) - 128;
+    const p0 = project(k, (200 * cx) >> 7, X.floorY, (200 * cz) >> 7), p1 = project(k, (1920 * cx) >> 7, X.floorY, (1920 * cz) >> 7);
+    line(p0.sx, p0.sy, p1.sx, p1.sy, col);
+  }
+}
+function background(k) {
+  buf.fill(to888(rgb565(BG)));
+  const dot = to888(rgb565(blend888(BG, 0x3a4660, 31)));
+  for (let y = 3; y < H; y += 6) for (let x = 3; x < W; x += 6) buf[y * W + x] = dot;
+  drawFloor(k, rgb565(blend888(BG, 0x3a4660, 55)));
+}
+function snow(tl, t) {
+  const full = tl < 2000, n = full ? 70 : idiv(70 * 45, 100), col = full ? rgb565(0xe8eef8) : rgb565(0x8f9bb0), span = H + 6;
+  for (let i = 0; i < n; i++) {
+    const hv = hash32(i * 313 + 5), speed = 10 + ((hv >>> 8) % 30);
+    const y = ((Math.floor(t * speed / 1000) + (hv >>> 16)) % span) - 3;
+    const x = (hv % W) + idiv((xsin(Math.floor(t / 25) + (hv >>> 20)) - 128) * 5, 128);
+    plot(x, y, col);
+    if ((hv >>> 4) % 10 >= 4) continue;
+    plot(x - 1, y, col); plot(x + 1, y, col); plot(x, y - 1, col); plot(x, y + 1, col);
+  }
+}
+
+/* ---- tree points, ornaments, star (xmas.cpp) ---- */
+const fadeLevel = (l, age) => (age < FADE_MS ? idiv(l * age, FADE_MS) : l);
+function drawLight(q, mat, i, t, age) {
+  const hv = hash32(i), sv = xsin(Math.floor(t * (2 + (hv & 3)) / 25) + ((hv >>> 8) & 255)) / 255;
+  const d = clamp(q.z1 + 1536, 0, 3072) / 3072, b = (0.62 + 0.38 * (0.2 + 0.8 * sv)) * (0.6 + 0.4 * d);
+  const lvl = fadeLevel(Math.trunc(b * 7 + 0.5), age);
+  plot(q.sx, q.sy, shade(mat, lvl));
+  if (lvl < 6) return;
+  const g = shade(mat, 2);
+  plot(q.sx - 1, q.sy, g); plot(q.sx + 1, q.sy, g); plot(q.sx, q.sy - 1, g); plot(q.sx, q.sy + 1, g);
+}
+function drawPoints(k, pass, tl, t, nVis) {
+  for (let i = 0; i < nVis; i++) {
+    const o = i * 5, x = P[o], y = P[o + 1], z = P[o + 2], mat = P[o + 3];
+    if (bucket(k, (z * k.c - x * k.s) >> 8) !== pass) continue;
+    const q = project(k, x, y, z), age = tl - P[o + 4] * 50;
+    if (mat >= X.lightFirst && mat <= X.lightLast) drawLight(q, mat, i, t, age);
+    else plot(q.sx, q.sy, shade(mat, fadeLevel(depthLevel(q.z1), age)));
+  }
+}
+function drawOrnaments(k, pass, tl) {
+  for (let i = 0; i < ORN.length; i += 6) {
+    if (tl < ORN[i + 5] * 50) continue;
+    const q = project(k, ORN[i], ORN[i + 1], ORN[i + 2]);
+    if (bucket(k, q.z1) !== pass) continue;
+    const age = tl - ORN[i + 5] * 50, sc = age < POP_MS ? easeOutBack(age / POP_MS) : 1;
+    if (sc < 0.15) continue;
+    const r = Math.max(1, idiv(Math.trunc(ORN[i + 3] * sc) * k.k16, q.den)), lvl = depthLevel(q.z1);
+    fillCircle(q.sx, q.sy, r, shade(ORN[i + 4], lvl));
+    if (r >= 2) plot(q.sx - idiv(r + 1, 3), q.sy - idiv(r + 1, 3), shade(X.matHilite, lvl));
+  }
+}
+const STAR = [[0, -64], [38, -52], [61, -20], [61, 20], [38, 52], [0, 64], [-38, 52], [-61, 20], [-61, -20], [-38, -52]];
+function drawStar(k, tl, t) {
+  if (tl < X.starT0 * 50) return;
+  const age = tl - X.starT0 * 50, sc = age < POP_MS ? easeOutBack(age / POP_MS) : 1, q = project(k, 0, X.starY, 0);
+  const R = idiv(Math.trunc(X.starR * sc) * k.k16, q.den);
+  if (R < 1) return;
+  const c = shade(X.matStar, 4 + ((xsin(Math.floor(t / 12)) * 4) >> 8)), px = [], py = [];
+  STAR.forEach((v, j) => { const r = j & 1 ? idiv(R * 9, 20) : R; px[j] = q.sx + ((v[0] * r) >> 6); py[j] = q.sy + ((v[1] * r) >> 6); });
+  for (let j = 0; j < 10; j++) tri(q.sx, q.sy, px[j], py[j], px[(j + 1) % 10], py[(j + 1) % 10], c);
+  plot(q.sx, q.sy, shade(X.matHilite, 7));
+}
+
+/* ---- presents (xmas_presents.cpp) ---- */
+const FACES = [[[2, 6, 7, 3], 2, 0], [[1, 3, 7, 5], 1, 2], [[0, 4, 6, 2], 2, 1], [[4, 5, 7, 6], 0, 1], [[0, 2, 3, 1], 1, 0]];
+const lerpPt = (a, b, t) => ({ x: a.x + Math.trunc((b.x - a.x) * t), y: a.y + Math.trunc((b.y - a.y) * t) });
+const facePt = (p, u, v) => lerpPt(lerpPt(p[0], p[1], u), lerpPt(p[3], p[2], u), v);
+function fillSub(p, u0, u1, v0, v1, c) {
+  const a = facePt(p, u0, v0), b = facePt(p, u1, v0), cc = facePt(p, u1, v1), d = facePt(p, u0, v1);
+  tri(a.x, a.y, b.x, b.y, cc.x, cc.y, c); tri(a.x, a.y, cc.x, cc.y, d.x, d.y, c);
+}
+function drawFace(p, f, dim, top, box, rib) {
+  const fu = X.ribbonHalf / dim[f[1]], fv = X.ribbonHalf / dim[f[2]];
+  fillSub(p, 0, 1, 0, 1, box);
+  if (top || f[2] === 1) fillSub(p, 0.5 - fu, 0.5 + fu, 0, 1, rib);
+  if (top || f[1] === 1) fillSub(p, 0, 1, 0.5 - fv, 0.5 + fv, rib);
+}
+function drawBow(k, p, sc, cs, sn, col) {
+  const top = p.cy + Math.trunc(idiv(p.h, 2) * sc) + Math.trunc(51 * sc);
+  for (const side of [-1, 1]) {
+    const lx = side * Math.trunc(56 * sc), q = project(k, p.cx + ((lx * cs) >> 7), top, p.cz - ((lx * sn) >> 7));
+    drawCircle(q.sx, q.sy, Math.max(2, idiv(Math.trunc(51 * sc) * k.k16, q.den)), col);
+  }
+  const q = project(k, p.cx, top - 20, p.cz); fillCircle(q.sx, q.sy, 1, col);
+}
+function drawPresents(k, pass, tl) {
+  for (let n = 0; n < PRE.length; n += 10) {
+    const p = { cx: PRE[n], cy: PRE[n + 1], cz: PRE[n + 2], w: PRE[n + 3], h: PRE[n + 4], d: PRE[n + 5], yaw: PRE[n + 6], box: PRE[n + 7], rib: PRE[n + 8], t0: PRE[n + 9] };
+    if (tl < p.t0 * 50) continue;
+    const c = project(k, p.cx, p.cy, p.cz);
+    if (bucket(k, c.z1) !== pass) continue;
+    const age = tl - p.t0 * 50, sc = age < POP_MS ? easeOutBack(age / POP_MS) : 1;
+    if (sc < 0.15) continue;
+    const cs = xsin(p.yaw + 64) - 128, sn = xsin(p.yaw) - 128, dim = [p.w, p.h, p.d], sp = [];
+    for (let i = 0; i < 8; i++) {
+      const lx = (i & 1 ? 1 : -1) * Math.trunc(idiv(p.w, 2) * sc), ly = (i & 2 ? 1 : -1) * Math.trunc(idiv(p.h, 2) * sc), lz = (i & 4 ? 1 : -1) * Math.trunc(idiv(p.d, 2) * sc);
+      const q = project(k, p.cx + ((lx * cs + lz * sn) >> 7), p.cy + ly, p.cz + ((lz * cs - lx * sn) >> 7));
+      sp.push({ x: q.sx, y: q.sy });
+    }
+    const lvl = depthLevel(c.z1); let topSign = 0;
+    FACES.forEach((f, fi) => {
+      const fp = f[0].map((i) => sp[i]);
+      const a = (fp[1].x - fp[0].x) * (fp[2].y - fp[1].y) - (fp[1].y - fp[0].y) * (fp[2].x - fp[1].x);
+      if (fi === 0) topSign = a;
+      if (a === 0 || (a > 0) !== (topSign > 0)) return;
+      const fl = fi === 0 ? Math.min(7, lvl + 1) : lvl - (fi & 1);
+      drawFace(fp, f, dim, fi === 0, shade(p.box, fl), shade(p.rib, fl));
+    });
+    drawBow(k, p, sc, cs, sn, shade(p.rib, Math.min(7, lvl + 1)));
+  }
+}
+
+/* ---- frame ---- */
+function visibleCount(tl) {
+  let lo = 0, hi = NPTS;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (P[mid * 5 + 4] * 50 <= tl) lo = mid + 1; else hi = mid; }
+  return lo;
+}
+function draw(t) {
+  const tl = Math.min(t, BUILD_MS), k = makeCam(t);
+  background(k); snow(tl, t);
+  const nVis = visibleCount(tl);
+  for (let pass = 0; pass < 3; pass++) { drawPoints(k, pass, tl, t, nVis); drawOrnaments(k, pass, tl); drawPresents(k, pass, tl); }
+  drawStar(k, tl, t);
+  ctx.putImageData(img, 0, 0);
+}
+
+/* ---- page: integer scaling, clock, keys ---- */
+let clock = (parseFloat(new URLSearchParams(location.search).get('t')) || 0) * 1000, last = performance.now(), paused = false;
+function fit() { const s = Math.max(1, Math.floor(Math.min(innerWidth / W, innerHeight / H))); cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px'; }
+addEventListener('resize', fit); fit();
+addEventListener('keydown', (e) => {
+  if (e.key === 'r' || e.key === 'R') clock = 0;
+  if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+});
+window.xmasSeek = (sec) => { clock = sec * 1000; draw(clock); };   // test hook: jump to a given second
+(function frame(now) {
+  if (!paused) clock += now - last;
+  last = now; draw(Math.floor(clock));
+  requestAnimationFrame(frame);
+})(performance.now());
+</script>
+</body>
+</html>
