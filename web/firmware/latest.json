@@ -1,8 +1,8 @@
 {
   "target": "domi-t-display-v1",
-  "version": "2.2.2",
+  "version": "2.2.3",
   "size": 1067712,
-  "sha256": "d22bae0880cab900c3d54dfb3775bd80b1bfa97c266594dcb868e4e6dcb626f9",
-  "notes": "Esta instalación aún puede tardar varios minutos. Las próximas actualizaciones podrán usar el envío rápido por Bluetooth.",
-  "signature": "7c0586af113ea775b68df6a7b69c1e8e20d6f6b3accbe7ce25e738ca3855346112b6b9836a878b6d8340ee364f0532c2811c2150debafbb14a529fd19e2e9ca8"
+  "sha256": "efe676254a9d26e9e230f71a70c85360a1fad082f1779740abbcc7c38f568022",
+  "notes": "Prueba de velocidad por Bluetooth. Sin cambios de funcionamiento.",
+  "signature": "9165e26720b51da7ef83ffcd643984100650c55eb9c38d5a7ed2563eb1c9d46ab12729632e8dfcf6a3e07b1bc40eff4b4f087cd3e6ea6376dd93b4d6163f80b7"
 }
