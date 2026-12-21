@@ -4,6 +4,7 @@
 #include "display.h"
 #include "images.h"
 #include "player.h"
+#include "pet.h"
 #include "power.h"
 #include "renderer.h"
 #include "ble.h"
@@ -19,6 +20,7 @@ void setup() {
   if (!displayInit(config().rotation, 255)) Serial.println("[domi] display init failed");
   imagesInit();
   playerInit();
+  petInit();
   Serial.printf("[domi] heap free=%u largest=%u\n", (unsigned)ESP.getFreeHeap(),
                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
 }
@@ -31,7 +33,8 @@ void loop() {
   now = millis();
   if (now - lastFrame < FRAME_MS) return;
   lastFrame = now;
-  playerUpdate(now);
+  if (!petActive()) playerUpdate(now);
   if (powerHoldFeedback()) return;  // keep "Apagando..." on screen
-  rendererFrame(now);
+  if (petActive()) petFrame(now);
+  else rendererFrame(now);
 }

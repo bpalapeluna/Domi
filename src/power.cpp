@@ -2,6 +2,7 @@
 #include "config.h"
 #include "display.h"
 #include "player.h"
+#include "pet.h"
 #include "ble.h"
 
 constexpr int PIN_BAT = 34;
@@ -83,19 +84,26 @@ static void handleRightHold(const Button& b, uint32_t now) {
   }
 }
 
-/** Left short press = next message; right hold = power off. Left hold opens BLE discovery. */
+/** Route taps by mode. Never convert a wake or cancelled power-off hold to an action. */
 static void handleButtons(uint32_t now) {
   static Button left{PIN_BTN_LEFT}, right{PIN_BTN_RIGHT};
+  static bool waitForRelease = true;
+  if (waitForRelease && digitalRead(PIN_BTN_RIGHT) == LOW) return;
+  waitForRelease = false;
   Press l = pollButton(left, now);
-  pollButton(right, now);
+  Press r = pollButton(right, now);
   if (l == Press::Long) {
     displayMessage(bleAdvertise() ? "Domi-Clip" : "Error BLE");
     powerTouch();
     noticeUntil = millis() + 1500;
   }
-  if (l == Press::Short) {
+  if (l == Press::Short && !right.down) {
     powerTouch();
-    playerNext();
+    if (!petTap(false)) playerNext();
+  }
+  if (r == Press::Short && now - right.pressedAt < OFF_HINT_MS && !left.down) {
+    powerTouch();
+    petTap(true);
   }
   handleRightHold(right, now);
 }

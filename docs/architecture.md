@@ -4,7 +4,7 @@
 
 Gift for the user's friend **Domi** (hence the project name). The Tamagotchi-style pet is **Rocco**, the black curly poodle the two of them share.
 
-The classic LilyGO T-Display plays a local playlist independently. The browser processes photos, drawings, text and settings. Only selected backgrounds and the active playlist are persisted on the clip.
+The classic LilyGO T-Display always boots into Rocco, a local virtual pet. The alternate mode plays a local message playlist. The browser processes photos, drawings, text and settings. The clip stores game progress separately from selected backgrounds and the playlist.
 
 ```mermaid
 flowchart LR
@@ -12,7 +12,13 @@ flowchart LR
   Browser <-->|Web Bluetooth| BLE[NimBLE GATT]
   BLE --> Queue[bounded packet queue]
   Queue --> Loop[main loop commands]
-  Loop --> Config[playlist]
+  Loop --> Mode{Display mode}
+  Mode -->|Rocco| Game[Pet needs and actions]
+  Game <--> NVS[(NVS rocco/state)]
+  Game --> PetDraw[Pet renderer]
+  Tiles[Flash animation tiles] --> PetDraw
+  PetDraw --> Sprite
+  Mode -->|Messages| Config[playlist]
   Config <--> FS[(LittleFS config.json)]
   Loop --> Slots[(RGB565 slots)]
   Slots -->|mmap| Renderer
@@ -20,6 +26,7 @@ flowchart LR
   Renderer --> Sprite[LGFX sprite] --> LCD[ST7789]
   Buttons[GPIO0 / GPIO35] --> Power[power + sleep]
   Power --> BLE
+  Power -->|Short presses| Mode
 ```
 
 ## Deployment
@@ -27,7 +34,7 @@ flowchart LR
 - Publish the contents of `web/` directly on HTTPS, with index.html and all siblings together. No build, backend, account or media upload to the host. Web Bluetooth requires a compatible browser such as Chrome on Android. Safari on iOS lacks this API. Local development can use localhost.
 - Build with `pio run` and flash the classic T-Display with `pio run -t upload`. Preserve existing partitions. No filesystem upload. The old Wi-Fi fields are ignored and disappear on the next config save.
 - Hold left for one second after boot, click “Conectar por Bluetooth” and select Domi-Clip within 60 seconds. One central at a time. The window limits discovery but there is no pairing PIN or authenticated client identity. Use in a trusted location. Disconnect and hold again to reopen.
-- Run `pnpm test` for protocol tests. On hardware verify a full photo, interrupted transfer, restart, cleanup, rotation and deep sleep. Keep originals separately. Browser drafts only last for the tab and JSON backups omit pixels.
+- Run `pnpm test` for protocol, sprite and game tests. The game tests use a host C++17 compiler (`CXX` or `c++`). On hardware verify a full photo, interrupted transfer, restart, cleanup, rotation and deep sleep. Keep originals separately. Browser drafts only last for the tab and JSON backups omit pixels.
 
 ## Hardware (classic T-Display, ESP32-D0WDQ6, 4 MB flash)
 
@@ -48,6 +55,9 @@ Panel: ST7789, 135x240, offset_x 52, offset_y 40, invert = true, SPI3_HOST, 40 M
 | `src/display.*` | LovyanGFX panel config, sprite, backlight |
 | `src/config.h`, `config_json.cpp`, `config_store.cpp` | structs, JSON parse/normalize, LittleFS persistence, defaults |
 | `src/fonts.*` | font table (id, label, latin1) |
+| `src/pet.*` | local mode, care menu, clock and NVS checkpoints |
+| `src/pet_model.*` | portable game rules and versioned save codec |
+| `src/pet_render.cpp`, `src/rocco_sprites.h` | meadow, status display and 4x animation playback |
 | `src/player.*` | current message, cycling, preview override, goto/next/prev |
 | `src/renderer.*`, `text_render.*`, `tokens.*` | frame composition, text + text animations, {hora}/{fecha}/{bat}/{dia} |
 | `src/effects.*` | animated backgrounds |
@@ -58,7 +68,7 @@ Panel: ST7789, 135x240, offset_x 52, offset_y 40, invert = true, SPI3_HOST, 40 M
 | `fix_c_std.py` | PIO pre-script: compiles LovyanGFX `lgfx_qrcode.c` as gnu17 (toolchain defaults to gnu23) |
 | `web/*` | phone UI (static vanilla JS, Web Bluetooth) |
 
-Libraries: LovyanGFX 1.3.1 (1.2.7 fails on core 3.x), ArduinoJson 7.2.0. NimBLE-Arduino 2.6.0. Flash 79.1 % of the 2.75 MB app partition (IPA fonts ~800 KB, xmas points ~46 KB).
+Libraries: LovyanGFX 1.3.1 (1.2.7 fails on core 3.x), ArduinoJson 7.2.0. NimBLE-Arduino 2.6.0. Firmware 2.1.0 uses 15.4 % static RAM and 79.8 % of the 2.75 MB app partition (IPA fonts ~800 KB, xmas points ~46 KB).
 
 Fonts with real Spanish accents: `ipa_sans`, `ipa_serif`, `efont`. Others are ASCII-only (transliterated).
 
@@ -66,7 +76,7 @@ Images: stored in the `images` flash partition, one 64 KB slot each (32-byte hea
 
 Empty text is valid. Status polling does not reset the sleep timer. Saves write a temporary JSON file and rename it before replacing the live playlist and deleting unreferenced images. Staged photos use free slots with new names. Disconnect discards unsaved staged images. Power loss after an image header was committed can leave an orphan until the next save. With 15 slots occupied, save a shorter list before adding another photo.
 
-Partitions (`partitions.csv`): nvs, otadata, app0 0x2B0000 (2.75 MB, app at ~79 %), `images` raw data subtype 0x40 at 0x2C0000 size 0xF0000 (15 slots x 64 KB), `spiffs` (LittleFS, config only) 0x40000, coredump.
+Partitions (`partitions.csv`): nvs (includes pet progress), otadata, app0 0x2B0000 (2.75 MB, app at ~80 %), `images` raw data subtype 0x40 at 0x2C0000 size 0xF0000 (15 slots x 64 KB), `spiffs` (LittleFS, config only) 0x40000, coredump.
 
 ## Data model (`/config.json`)
 
@@ -129,9 +139,9 @@ UUIDs use `fc6d000N-1480-47bc-a9ad-be69c301bc62` with N=1 service, 2 acknowledge
 | state | — | config, status, fonts |
 | status | — | status |
 | config | full playlist and settings | normalized config, images, w, h, optional warning |
-| preview | one message | ok, temporary 60 s playback |
+| preview | one message | ok, enter Messages for a 60 s preview, then resume playlist |
 | time | epoch seconds and tz offset minutes | ok |
-| action | cmd = next, prev, goto (with i), sleep or reboot | ok |
+| action | cmd = next, prev, goto (with i), sleep or reboot | ok, navigation enters Messages |
 | image | name, w, h | ok, then stream exactly 2 × w × h bytes of big-endian RGB565 |
 
 Images use names matching `[a-z0-9_-]{1,24}`, dimensions 1–240 and at most 32,400 pixels. The four-byte canvas dimension header stays in the browser.
@@ -144,14 +154,29 @@ transliterates accents (á→a, ñ→n, ¿¡ dropped) for those.
 
 | Button | Action |
 |---|---|
-| GPIO0 (left) | short press: next message; hold 1 s: open BLE discovery |
-| GPIO35 (right) | hold 2 s: power off (feedback "Apagando..." from 0.5 s; early release cancels); short press: nothing |
+| GPIO0 (left) | tap to select the next pet action or advance the current message. Hold 1 s for BLE discovery |
+| GPIO35 (right) | tap under 0.5 s to confirm or return from Messages to Rocco. Hold 2 s to power off. Releasing after the 0.5 s hint cancels shutdown without activating a care action |
 
 Power off (`src/sleep.cpp`): NimBLE shutdown, ST7789 sleep-in, GPIO4 (backlight) and GPIO14 (battery divider) driven low and latched with `rtc_gpio_hold_en`, GPIO12/15 isolated, wait for button release, ext1 wake on GPIO35 ALL_LOW, RTC_PERIPH/SLOW/FAST/XTAL powered down. Wake (ext1) requires GPIO35 held ~1 s ("Encendiendo..." after 0.4 s) else back to sleep; every wake is a full boot (BLE stays idle). Brightness is always 255 (`brightness` JSON field kept, normalized to 255).
 
-## Pet sprites (not yet used by firmware)
-- Source: `tools/pixelart/rocco_sprites.py` (hand-authored char grids, 32x32, palette index 0 = transparent). Run `python3 tools/pixelart/rocco_sprites.py` to regenerate.
-- Outputs: `assets/rocco/` (rocco_sheet.png, rocco_sheet_x8.png, gif/<state>.gif, preview.html) and `src/rocco_sprites.h`.
+## Rocco game
+
+- Boot and wake always show Rocco. A held wake button must be released before input is accepted. Choose “Mensajes” to resume the current playlist entry from its beginning. Explicit BLE navigation or preview also opens Messages. Saving a playlist alone preserves the active mode.
+- The main loop advances the game only in Rocco mode, using unsigned elapsed milliseconds. The game and playlist share one RGB565 canvas. The 128x128 puppy fits both orientations with the status panel to the right or below. Walking reverses every two seconds. Healthy idle puppies trot for four seconds every fourteen seconds.
+- Food, joy, energy and health start at 80, 70, 85 and 100 and stay within 0–100. Each active minute costs 2 food, 1 joy and 1 energy (unless napping). Empty food or joy costs 3 health per minute. Food and joy above 25 restore 1 health per minute. There is no permanent loss.
+- “Comer” adds 35 food. “Jugar” adds 35 joy for 8 energy and 4 food. “Pasear” adds 25 joy for 12 energy and 6 food. Both exercise actions require health and food above 25 and at least 12 energy. “Dormir” restores 5 energy every 3 seconds until full. “Despertar” or another care action ends the nap. “Curar” adds 55 health.
+- Short reactions take priority over illness, hunger, sadness and idle movement. A nap displays the night scene. The device sleep timer still applies during play.
+
+### Local save schema
+
+Arduino Preferences stores one unsigned 64-bit value in NVS namespace `rocco`, key `state`. Bits 0–27 hold four 7-bit levels (food, joy, energy, health). Bit 28 is reserved, bit 29 marks a nap, bits 30–45 and 46–57 preserve elapsed minute and nap-step milliseconds, and bits 58–63 hold version 1. Invalid data falls back to defaults. The mode is never persisted.
+
+Write after 1.5 s without another care action, every five minutes during play, when leaving Rocco and before shutdown or remote reboot. Unchanged records skip the write. A sudden power loss can discard progress since the last save. A storage failure displays “Sin grabar” and permits play in RAM.
+
+### Pet sprites
+- Edit the pixel grids and layer offsets in `tools/pixelart/rocco_art.py`. Each character sets one pixel, dots preserve the layer below, and index 0 is transparent. No photo files or image generation service are needed.
+- Run `pnpm exec python3 -B tools/pixelart/rocco_sprites.py` with Pillow installed (tested with 12.2.0). The exporter writes all eight animations from the same 32x32 tiles.
+- Outputs: `assets/rocco/` (`rocco.png` for the first idle frame, `rocco_sheet.png`, `rocco_sheet_x8.png`, `gif/<state>.gif`, `preview.html`) and `src/rocco_sprites.h`.
 - Header: `ROCCO_PALETTE[16]` RGB565, frames 4bpp packed (high nibble first, 512 B each), `enum RoccoState`, `ROCCO_ANIMS[]` {frames, count, fps}. 26 frames ≈ 13.3 KB flash. Walk faces right; mirror for left.
 
 ## Christmas tree background (`bg: "xmas"`)

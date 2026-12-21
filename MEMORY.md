@@ -42,3 +42,15 @@
 - Replaced the embedded UI, AP, DNS and HTTP with static HTTPS files and NimBLE-Arduino 2.6.0. Hold left for 1 s to advertise for 60 s. Safari on iOS is unsupported.
 - Challenge: avoid frame-sized buffers and broken playlists on failed uploads → send RGB565 chunks through a bounded queue, write free slots header-last, validate references, rename temporary config and then prune. Photos stay in the tab until selected. Physical discovery is not authentication.
 - Verified PlatformIO build (79.1% app flash, 15.3% static RAM), pnpm tests and Chromium with simulated GATT. No identified classic T-Display available for flashing. Runtime heap, range and real transfers remain unverified.
+
+## 2026-12-15 — Rocco pixel art
+- Replaced the previous artwork with 26 hand-coded tiles across eight states. The user wants a scruffy, hyperactive male black poodle puppy without blush. Use the three photo references and editable pixel grids for future work. The rejected generated sketch is excluded.
+- Challenge: small dark features merged at 32x32 → offset the eyes and muzzle, separate the raised paw and tail, and draw a dedicated running profile with a trailing ear. Edit `tools/pixelart/rocco_art.py`, then export with `tools/pixelart/rocco_sprites.py`.
+- Checked PNG/GIF frames, embedded preview sheet and RGB565 data, compiled the header with Clang and ran pnpm tests. Visual review is pending. The firmware still does not load these sprites.
+
+## 2026-12-16 — Rocco on the ESP32
+- Restored the project history accidentally replaced by TODO text during the previous documentation update. Kept the artwork entry.
+- Added the local game, eight animations at 4x in both orientations, five care actions and a Messages option. User requested that every boot start with Rocco. Restored progress is independent of the editor and playlist.
+- Challenge: two buttons already handle BLE and shutdown → route short presses by mode, ignore wake holds and cancelled shutdowns. Pause game time in Messages and while off. Save the four levels and nap progress in a versioned NVS value.
+- Challenge: the simulated sky appeared yellow → use unsigned 32-bit RGB colors for scenery and retain the tiles' 16-bit palette.
+- Verified pnpm tests, host LovyanGFX rendering, simulated controls with clock wrap and shutdown, and PlatformIO 2.1.0 firmware build (79.8% flash, 15.4% static RAM). No USB serial board detected for installation or physical checks.

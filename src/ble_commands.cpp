@@ -5,11 +5,12 @@
 #include "fonts.h"
 #include "images.h"
 #include "player.h"
+#include "pet.h"
 #include "tokens.h"
 
 #include <LittleFS.h>
 
-#define FW_VERSION "2.0.0"
+#define FW_VERSION "2.1.0"
 
 void addImageList(JsonDocument& doc) {
   JsonArray arr = doc["images"].to<JsonArray>();
@@ -123,6 +124,7 @@ String save(JsonDocument& doc) {
 
 String action(JsonVariantConst body) {
   String cmd = body["cmd"] | "";
+  if (cmd == "next" || cmd == "prev" || cmd == "goto") petShowMessages();
   if (cmd == "next") playerNext();
   else if (cmd == "prev") playerPrev();
   else if (cmd == "goto") playerGoto(body["i"].as<int>());
@@ -136,8 +138,9 @@ String action(JsonVariantConst body) {
 
 void checkPowerAction() {
   if (!actionAt || (int32_t)(millis() - actionAt) < 0) return;
-  if (reboot) ESP.restart();
-  else powerSleep();
+  if (!reboot) return powerSleep();
+  petSave();
+  ESP.restart();
 }
 
 void cancelUpload() {
@@ -179,6 +182,7 @@ String runCommand(String& json) {
   if (op == "preview") {
     Message message;
     if (!messageFromJson(body, message)) return error("Mensaje inválido.");
+    petShowMessages();
     playerPreview(message);
     return OK;
   }

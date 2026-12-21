@@ -1,5 +1,6 @@
 // True power-off: radios, panel, backlight and battery divider off; ext1 wake on the right button.
 #include "power.h"
+#include "pet.h"
 #include "config.h"
 #include "display.h"
 #include "ble.h"
@@ -39,6 +40,7 @@ static void waitRelease() {
 
 void powerSleep() {
   Serial.println("[power] power off");
+  petSave();
   bleStop();
   displaySleep();             // backlight PWM 0 + ST7789 sleep-in; screen is blank while waiting
   for (gpio_num_t p : HELD_LOW) holdLow(p);
