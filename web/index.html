@@ -1,41 +1,108 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="es">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0d0a1a">
-<title>Domi ✨</title>
-<link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css">
-<script defer src="ble.js"></script>
-<script defer src="firmware.js"></script>
-<script defer src="api.js"></script>
-<script defer src="updates.js"></script>
-<script defer src="editor.js"></script>
-<script defer src="draw.js?v=1470aecbf5ea"></script>
-<script defer src="settings.js"></script>
-<script defer src="main.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#83cfff">
+  <title>Para Domi · Rocco y tu clip</title>
+  <meta name="description" content="Domi, ahora puedes llevar a Rocco en el pelo. Conecta tu clip para ponerle mensajes, fotos y dibujos.">
+  <link rel="icon" href="rocco.png">
+  <link rel="preload" href="fonts/pixelify-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css?v=be22584ea3f0">
+  <link rel="stylesheet" href="gift.css?v=11a9625434ec">
+  <link rel="stylesheet" href="workspace.css?v=df94270a827b">
+  <script defer src="ble.js?v=e84583f51a2a"></script>
+  <script defer src="firmware.js?v=94ec206774d9"></script>
+  <script defer src="api.js?v=b9abacee52b8"></script>
+  <script defer src="icons.js?v=ca0bed73756e"></script>
+  <script defer src="preview.js?v=29a2135b41e7"></script>
+  <script defer src="trial.js?v=25891ae91477"></script>
+  <script defer src="meadow.js?v=b74de018d21b"></script>
+  <script defer src="gift.js?v=9e62609dda81"></script>
+  <script defer src="updates.js?v=56873e608d47"></script>
+  <script defer src="editor.js?v=c9c40433d2cf"></script>
+  <script defer src="draw.js?v=9e2b532f0b9f"></script>
+  <script defer src="settings.js?v=77f974d725ed"></script>
+  <script defer src="main.js?v=57d2064dbff9"></script>
 </head>
 <body>
-<header class="top"><h1>Domi <span>✨</span></h1><button class="btn sm ghost" id="disconnect" hidden>Desconectar</button></header>
-<section id="update" class="card sec" aria-label="Actualización del clip" aria-live="polite" hidden></section>
-<section id="offline" class="card sec">
-  <h2>Conecta tu clip</h2>
-  <p id="notice" role="status">Mantén pulsado un segundo el botón «Elegir» de Rocco (abajo en la orientación horizontal normal). Tienes un minuto para elegir Domi-Clip por Bluetooth.</p>
-  <button id="retry" class="btn big">Conectar por Bluetooth</button>
-  <p class="hint">Las fotos se procesan en esta pestaña y se envían directamente al clip al guardar el mensaje.</p>
-</section>
-<div id="transfer" class="toast" role="status" hidden></div>
-<main hidden>
-
-  <section id="v-msgs" class="view" aria-label="Mensajes"></section>
-  <section id="v-draw" class="view" aria-label="Dibujar" hidden></section>
-  <section id="v-ideas" class="view" aria-label="Ideas" hidden></section>
-  <section id="v-set" class="view" aria-label="Ajustes" hidden></section>
-</main>
-<nav hidden id="tabs" class="tabbar" role="tablist" aria-label="Secciones"></nav>
-<div id="editor" class="editor" hidden></div>
-<div id="toasts" class="toasts" aria-live="polite"></div>
-<noscript>Necesitas activar JavaScript para usar Domi.</noscript>
+  <div class="landscape" aria-hidden="true">
+    <canvas id="meadow"></canvas>
+    <div class="petals"></div>
+  </div>
+  <section id="offline" aria-label="Bienvenida">
+    <button class="key letter" aria-label="Leer la carta de Rocco" title="Una carta para ti" aria-haspopup="dialog">
+      <svg aria-hidden="true" viewBox="0 0 20 16" shape-rendering="crispEdges">
+        <path fill="#52334d" d="M1 1h18v1h1v12h-1v1H1v-1H0V2h1z"/>
+        <path fill="#ffbec0" d="M1 3h18v10H1z"/><path fill="#fffaf0" d="M1 2h18v2h-2v1h-2v2h-2v1H7V7H5V5H3V4H1z"/>
+        <path fill="#99526a" d="M1 3h2v1H1zm2 1h2v1H3zm2 1h2v1H5zm12-2h2v1h-2zm-2 1h2v1h-2zm-2 1h2v1h-2z"/>
+        <path fill="#ed476d" d="M7 6h2v1h2V6h2v1h1v2h-1v1h-1v1h-1v1H9v-1H8v-1H7V9H6V7h1z"/>
+      </svg>
+    </button>
+    <button class="key help" aria-label="Cómo usar el clip" title="Cómo usar el clip" aria-haspopup="dialog">?</button>
+    <h1><canvas class="logo" role="img" aria-label="Para Domi">Para Domi</canvas></h1>
+    <button class="pup" aria-label="Acariciar a Rocco">
+      <span class="heart"></span><span class="sprite"></span>
+    </button>
+    <div class="welcome-actions">
+      <button id="pair" class="btn start" aria-haspopup="dialog">
+        <svg aria-hidden="true" viewBox="0 0 16 20"><path d="m3 5 10 10-5 4V1l5 4L3 15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/></svg>
+        Conectar mi clip
+      </button>
+      <button id="try">Probar sin clip <span aria-hidden="true">▸</span></button>
+    </div>
+  </section>
+  <dialog id="letter" class="paper" aria-labelledby="dear">
+    <button class="ib dismiss" aria-label="Cerrar carta">×</button>
+    <h2 id="dear">Domi,</h2>
+    <p>Me hice chiquitito, chiquitito. ¡Ahora quepo en un clip!</p>
+    <p>Así puedo ir contigo a todas partes, despeinarte un poquito y pedirte que juguemos hasta cuando estés lejos de casa.</p>
+    <p>Te dejo una patita de firma, porque todavía no sé agarrar el lápiz.</p>
+    <div class="signature">Rocco
+      <svg aria-hidden="true" viewBox="0 0 18 16"><path fill="currentColor" d="M1 4h3v5H1zm4-3h3v5H5zm5 0h3v5h-3zm4 3h3v5h-3zM7 7h4v2h2v2h2v4h-4v-1H7v1H3v-4h2V9h2z"/></svg>
+    </div>
+  </dialog>
+  <dialog id="guide" aria-labelledby="guide-title">
+    <button class="ib dismiss" aria-label="Cerrar guía">×</button>
+    <h2 id="guide-title">Tu clip y Rocco</h2>
+    <p><b>Para encenderlo,</b> mantén presionado el botón de arriba un segundo. Para apagarlo, dos segundos.</p>
+    <p><b>Para cuidar a Rocco,</b> toca abajo para cambiar de opción y arriba para confirmar. Si giraste la pantalla, sigue las flechas de Rocco.</p>
+    <p><b>Para ver tus mensajes,</b> elige «Mensajes» en el clip. Abajo pasas al siguiente y arriba vuelves con Rocco.</p>
+    <p>Desde aquí puedes escribirle al clip, ponerle una foto o dibujar un fondo.</p>
+    <button class="btn big">Conectar mi clip</button>
+  </dialog>
+  <dialog id="pairing" aria-labelledby="pair-title">
+    <button class="ib dismiss" aria-label="Cerrar instrucciones">×</button>
+    <h2 id="pair-title">Conecta tu clip</h2>
+    <ol>
+      <li>Enciende el clip y espera a que aparezca Rocco.</li>
+      <li>Mantén presionado <b>Elegir</b> un segundo. Es el botón de abajo si la pantalla está en su posición normal.</li>
+      <li>Pulsa el botón de aquí abajo y elige <b>Domi-Clip</b>. Tienes un minuto.</li>
+    </ol>
+    <p id="notice" role="status"></p>
+    <button id="retry" class="btn big">Conectar por Bluetooth</button>
+    <p class="hint">Tus fotos van directo al clip cuando guardas el mensaje.</p>
+  </dialog>
+  <section id="update" class="sec paper" aria-label="Actualización del clip" aria-live="polite" hidden></section>
+  <div id="transfer" class="toast" role="status" hidden></div>
+  <div id="desk" hidden>
+    <header class="top">
+      <button class="brand" aria-label="Leer la carta de Rocco" aria-haspopup="dialog">
+        <img src="rocco.png" width="46" height="46" alt="">Para Domi
+      </button>
+      <span id="session"></span>
+      <button class="btn sm ghost" id="disconnect">Desconectar</button>
+    </header>
+    <nav id="tabs" class="tabbar" role="tablist" aria-label="Secciones"></nav>
+    <main>
+      <section id="v-msgs" class="view" role="tabpanel" aria-labelledby="tab-msgs"></section>
+      <section id="v-draw" class="view" role="tabpanel" aria-labelledby="tab-draw" hidden></section>
+      <section id="v-ideas" class="view" role="tabpanel" aria-labelledby="tab-ideas" hidden></section>
+      <section id="v-set" class="view" role="tabpanel" aria-labelledby="tab-set" hidden></section>
+    </main>
+  </div>
+  <div id="editor" role="dialog" aria-modal="true" aria-labelledby="editor-title" hidden></div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <noscript>Activa JavaScript para abrir tu regalo.</noscript>
 </body>
 </html>

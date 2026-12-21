@@ -1,8 +1,12 @@
 # TODO
 
+[WIP] high: Domi's gift page and editor are ready for owner review. Check the letter in Rocco's voice and the mobile controls. The local trial is isolated from the live playlist. Verify pairing, photo saving and the on-device preview on the physical clip after deployment [web/index.html, web/gift.js, web/trial.js, web/editor.js, test/gift.test.cjs]
+
+[] high: Rocco 2.2.4 signed locally. All 47 release tests passed, including recovery, accidental wakes and quiet time in Messages. On the T-Display verify the old save, an immediate care restart, a short wake tap and an overnight sleep. Compare the internal clock and sleep current with the prior build. Await owner confirmation [src/rocco_runtime.*, src/rocco_storage.*, src/sleep.cpp, test/rocco_runtime.test.cjs, web/firmware/]
+
 [] high: Photo import now works under the deployed image policy in Chrome with native and fallback decoding. Await owner confirmation in Dia on macOS after reloading the editor [web/draw.js, web/index.html, test/photos.test.cjs]
 
-[WIP] high: Signed 2.2.2 ready after the owner observed 85% at 20 minutes on Chrome for macOS. 36 tests, simulated Chrome transfers and C++ packet replay passed. Pending GitHub publication and physical timing of the next transfer with the 2.2.2 receiver. Record the mode shown by the editor, actual kB/s and elapsed time before user confirmation [web/ble.js, web/updates.js, src/ble.cpp, src/ota.cpp, test/ota*]
+[] high: Signed 2.2.2 ready after the owner observed 85% at 20 minutes on Chrome for macOS. 36 tests, simulated Chrome transfers and C++ packet replay passed. Pending GitHub publication and physical timing of the next transfer with the 2.2.2 receiver. Record the mode shown by the editor, actual kB/s and elapsed time before user confirmation [web/ble.js, web/updates.js, src/ble.cpp, src/ota.cpp, test/ota*]
 
 [] high: Christmas 2.2.1 prepared. All 21 original file hashes match, the application contains all 29 holiday tiles and no base tiles. 27 tests and a simulated Chrome update from 2.2.0 passed. Await owner review and physical verification of snowball timing and the display on the T-Display [AGENTS.md, src/variants/christmas/, test/rocco_christmas*, assets/rocco_christmas/, web/firmware/]
 

@@ -5,6 +5,7 @@
 #include "images.h"
 #include "player.h"
 #include "pet.h"
+#include "rocco_runtime.h"
 #include "power.h"
 #include "renderer.h"
 #include "ble.h"
@@ -37,7 +38,10 @@ void loop() {
   // Leave time to drain BLE bursts while retaining live feedback on the display.
   if (now - lastFrame < (otaActive() ? 150u : FRAME_MS)) return;
   lastFrame = now;
-  if (!petActive()) playerUpdate(now);
+  if (!petActive()) {
+    roccoBackground(now);
+    playerUpdate(now);
+  }
   if (powerHoldFeedback()) return;  // keep "Apagando..." on screen
   if (petActive()) petFrame(now);
   else rendererFrame(now);

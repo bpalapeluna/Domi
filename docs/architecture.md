@@ -10,7 +10,9 @@ The classic LilyGO T-Display always boots into Rocco, a local virtual pet. The a
 flowchart LR
   Owner[pnpm release on owner Mac] -->|Signed metadata and application| Git[GitHub push]
   Git -->|Automatic deployment| Host
-  Host[HTTPS static host] --> Browser[web editor + canvas]
+  Host[HTTPS static host] --> Welcome[Gift scene, letter and controls guide]
+  Welcome -->|Try without clip| Trial[Editor with tab-only drafts and gallery]
+  Welcome -->|Connect and choose Domi-Clip| Browser[Connected editor + canvas]
   Browser <-->|Web Bluetooth| BLE[NimBLE GATT]
   BLE --> Queue[bounded packet queue]
   Queue --> Loop[main loop commands]
@@ -22,10 +24,15 @@ flowchart LR
   Trial -->|Failure| Fallback[Roll back]
   Loop --> Mode{Display mode}
   Mode -->|Rocco| Game[Pet needs and actions]
+  Mode -->|Messages| Rest[Slower hunger and energy recovery]
+  Rest --> Game
   Library[LovyanGFX 1.3.1] -->|Build time| Latin[Compact Latin-1 fonts]
   Latin --> PetDraw
   Latin --> Renderer
   Game <--> NVS[(NVS rocco/state)]
+  Power -->|Before deep sleep| Snapshot[(RTC slow memory)]
+  Game -->|State and partial rest interval| Snapshot
+  Snapshot -->|Accepted wake and valid checksum| Rest
   Game --> PetDraw[Christmas renderer]
   Source[Read-only Rocco grids] -->|Development machine| Bake[Christmas sprite generator]
   Bake --> Tiles[Christmas tiles only]
@@ -42,12 +49,20 @@ flowchart LR
   Power -->|Short presses| Mode
 ```
 
+### Web editor
+
+- `web/meadow.js` draws the landscape at viewport size. `web/gift.js` draws the title and opens the letter, controls guide and Bluetooth instructions. CSS animates two rows of `web/rocco-sheet.png`, a byte-for-byte copy of the original atlas. The web animation is independent of the installed edition and the pet save. The reduced-motion preference disables motion.
+- `web/main.js`, `editor.js`, `draw.js` and `settings.js` share the active workspace managed by `api.js`. `preview.js` approximates text and motion locally. Only the connected editor requests the real display preview. Imported photos stay in memory until a message references them during a connected save.
+- `web/trial.js` keeps example messages, settings and a separate photo map in this page's memory. Closing the workspace keeps saved examples until reload. Switching between trial and device clears the drawing surface. Trial mode has no Bluetooth operations, update polling, device status, power actions or backup import. A connection always reads the clip's configuration. The user can explicitly export a JSON backup, which excludes pixels.
+- Serve `web/fonts/` with its licenses. The Latin variable WOFF2 files come from `@fontsource-variable/nunito` and `@fontsource-variable/pixelify-sans` 5.3.1 (SIL OFL 1.1). No external font requests or runtime packages are needed.
+
 ## Deployment
 
-- Photo import in `web/draw.js` decodes local files with `createImageBitmap`. The image element fallback and gallery thumbnails use `data:` URLs, which the host allows in `img-src`. Keep photos local until saving a message. When changing the script, refresh its `?v=` value in `web/index.html` with the first 12 hex digits of its SHA-256 digest to avoid serving a cached copy.
+- Run `pnpm exec node tools/web-assets.cjs` after changing scripts or stylesheets. It updates the `?v=` keys in `web/index.html` with the first 12 hex digits of the file hashes. `pnpm test` checks them. For a local preview run `pnpm exec python3 -m http.server 5186 --bind 127.0.0.1 --directory web`.
+- Photo import in `web/draw.js` decodes local files with `createImageBitmap`. The image element fallback and gallery thumbnails use `data:` URLs, which the host allows in `img-src`. Keep photos local until saving a message.
 - The owner's GitHub push triggers the existing static deployment of `web/` to HTTPS. Serve index.html, its siblings and the entire firmware directory at the same relative paths. The editor needs no hosted build or backend. Web Bluetooth requires a compatible browser such as [Chrome on Android](https://developer.chrome.com/docs/capabilities/bluetooth). Safari on iOS lacks this API. Local development can use localhost.
 - One-time USB migration for 2.1.0 and earlier: export settings first, retain original pictures and use `pnpm exec "$HOME/.platformio/penv/bin/pio" run -e lilygo-t-display -t upload` on the identified classic T-Display. This installs the bootloader, two-slot table and update receiver. Do not erase flash or upload a filesystem. The application file served by the editor alone cannot migrate the table. The pre-build hook creates compact fonts from the installed LovyanGFX dependency.
-- Hold the select button (bottom in default landscape) for one second after boot, click “Conectar por Bluetooth” and select Domi-Clip within 60 seconds. One central at a time. The window limits discovery but there is no pairing PIN or authenticated client identity. Use in a trusted location. Disconnect and hold again to reopen.
+- Choose “Conectar mi clip”. Hold the select button (bottom in default landscape) for one second after boot, click “Conectar por Bluetooth” and select Domi-Clip within 60 seconds. One central at a time. The window limits discovery but there is no pairing PIN or authenticated client identity. Use in a trusted location. Disconnect and hold again to reopen.
 - Run `pnpm test` for protocol, layout, font, sprite and game tests. Host tests use Python 3 and a C++17 compiler (`CXX` or `c++`). On hardware verify a full photo, interrupted transfer, restart, cleanup, 180° flip and deep sleep. Keep originals separately. Browser drafts only last for the tab and JSON backups omit pixels.
 
 ### Publishing a firmware update
@@ -66,7 +81,7 @@ The running receiver determines transfer speed. Versions 2.2.0 and 2.2.1 use ack
 
 The firmware determines the edition, independent of the clock. The active edition remains installed until another release replaces it. Follow [the standing preservation rules](../AGENTS.md). The [PlatformIO source filter](https://docs.platformio.org/en/latest/projectconf/sections/env/options/build/build_src_filter.html) in `platformio.ini` excludes the base renderer and all variant directories, then includes only `variants/christmas/`. The shared pet model, controller, display, fonts and storage remain single copies. No other sprite bank or meadow renderer is linked. The previous application slot remains available for OTA recovery.
 
-For another edition, create its own renderer, sprite data and previews, select just its directory, verify the image contents and publish a higher signed version. For the original edition use `build_src_filter = +<*> -<variants/>`. The editor icon stays on the static host. Previews in `assets/` stay out of the application.
+For another edition, create its own renderer, sprite data and previews, select just its directory, verify the image contents and publish a higher signed version. For the original edition use `build_src_filter = +<*> -<pet.cpp> -<variants/>`. Always exclude the archived controller `pet.cpp` so only `rocco_runtime.cpp` provides the shared game loop. The editor icon stays on the static host. Previews in `assets/` stay out of the application.
 
 ## Hardware (classic T-Display, ESP32-D0WDQ6, 4 MB flash)
 
@@ -87,7 +102,9 @@ Panel: ST7789 with native controller dimensions 135×240, offset_x 52, offset_y 
 | `src/display.*`, `src/landscape.h` | LovyanGFX panel config, horizontal rotation policy, sprite, backlight and button positions |
 | `src/config.h`, `config_json.cpp`, `config_store.cpp` | structs, JSON parse/normalize, LittleFS persistence, defaults |
 | `src/fonts.*` | font table (id, label, latin1) |
-| `src/pet.*` | local mode, care menu, clock and NVS checkpoints |
+| `src/pet.h`, `src/rocco_runtime.*` | shared local controller, care menu, active and background clocks, save triggers |
+| `src/rocco_storage.*` | NVS record, sleep snapshot and time validation |
+| `src/pet.cpp` | archived original controller, excluded from the build |
 | `src/pet_model.*` | portable game rules and versioned save codec |
 | `src/pet_render.cpp`, `src/rocco_sprites.h` | preserved original meadow and sprite bank, excluded from the Christmas build |
 | `src/variants/christmas/render.cpp`, `winter.h`, `play.h` | Christmas renderer, snowy landscape, original panel layout and snowball interaction |
@@ -101,7 +118,7 @@ Panel: ST7789 with native controller dimensions 135×240, offset_x 52, offset_y 
 | `src/ota.*`, `ota_policy.h`, `ota_verify.*` | Update state, bounds, PSA verification, inactive-slot writes and first-boot checks |
 | `tools/release.cjs`, `src/release.h` | Local signing, version and device verification key |
 | `web/firmware.js`, `web/updates.js` | Shared manifest format, polling, user consent, download, progress and reconnect |
-| `src/power.*` | battery ADC, buttons, deep sleep |
+| `src/power.*`, `src/sleep.cpp` | battery ADC, buttons, deep sleep and wake validation |
 | `fix_c_std.py` | PIO pre-script: compiles LovyanGFX `lgfx_qrcode.c` as gnu17 (toolchain defaults to gnu23) |
 | `tools/prepare_fonts.py`, `tools/latin_fonts.py` | Generate the shared font header and copy the font notices to the build directory |
 | `web/*` | phone UI (static vanilla JS, Web Bluetooth) |
@@ -118,7 +135,7 @@ Empty text is valid. Status polling does not reset the sleep timer. Saves write 
 
 The 4 MiB flash layout in `partitions.csv` splits the former 2,752 KiB app range into app0 (0x10000, 1,344 KiB) and app1 (0x160000, 1,408 KiB). Updates must fit the smaller 1,376,256-byte slot in both directions. The offsets of NVS (pet progress), otadata, `images` (raw subtype 0x40 at 0x2C0000, 15 × 64 KiB), `spiffs` (LittleFS at 0x3B0000, 256 KiB) and coredump are unchanged.
 
-The Christmas 2.2.2 build reports 47,560 bytes of static RAM (14.5%) and 1,047,387 bytes of program sections (76.1% of app0) in PlatformIO. The signed release contains a 1,067,712-byte application, up 1,360 bytes from 2.2.1. The editor is served separately. Local playback still needs fonts, text layout, effects and the pet renderer. The 3×3 fire cells need an 80×45 heat buffer.
+The Christmas 2.2.4 build reports 47,504 bytes of static RAM (14.5%) and 1,046,511 bytes of program sections (76.0% of app0) in PlatformIO. The signed release contains a 1,066,672-byte application, leaving 309,584 bytes free in the smaller slot. The editor is served separately. Local playback still needs fonts, text layout, effects and the pet renderer. The 3×3 fire cells need an 80×45 heat buffer.
 
 The three compact font arrays total 17,485 bytes. Rocco and the message table share the pixel font. Check `firmware.map` with `python -m esp_idf_size --files` in the PlatformIO environment, excluding uninitialized BSS from flash totals.
 
@@ -223,21 +240,25 @@ transliterates accents (á→a, ñ→n, ¿¡ dropped) for those.
 
 The Rocco footer shows ↓ Elegir and ↑ OK in default landscape. The arrows reverse when the display is flipped 180°. GPIO roles stay fixed. The editor uses the saved rotation for the wake hint.
 
-Power off (`src/sleep.cpp`): NimBLE shutdown, ST7789 sleep-in, GPIO4 (backlight) and GPIO14 (battery divider) driven low and latched with `rtc_gpio_hold_en`, GPIO12/15 isolated, wait for button release, ext1 wake on GPIO35 ALL_LOW, RTC_PERIPH/SLOW/FAST/XTAL powered down. Wake (ext1) requires GPIO35 held ~1 s ("Encendiendo..." after 0.4 s) else back to sleep; every wake is a full boot (BLE stays idle). Brightness is always 255 (`brightness` JSON field kept, normalized to 255).
+Power off (`src/sleep.cpp`) saves Rocco and a sleep snapshot, stops NimBLE, puts the ST7789 to sleep, latches GPIO4 (backlight) and GPIO14 (battery divider) low, isolates GPIO12/15 and waits for button release. The only configured wake source is ext1 on GPIO35 ALL_LOW. Keep RTC slow memory powered for progress and timer data. Request power down for RTC peripherals, fast memory and XTAL. [ESP-IDF sleep modes](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/system/sleep_modes.html) describe the retention cost. Wake requires GPIO35 held for about one second ("Encendiendo..." after 0.4 s). A short tap returns to sleep before loading or replacing the snapshot. BLE stays idle and brightness remains 255.
 
 ## Rocco game
 
 - Boot and wake always show Rocco. A held wake button must be released before input is accepted. Choose “Mensajes” to resume the current playlist entry from its beginning. Explicit BLE navigation or preview also opens Messages. Saving a playlist alone preserves the active mode.
-- The main loop advances the game only in Rocco mode, using unsigned elapsed milliseconds. The game and playlist share one RGB565 canvas. The 132×132 play area sits beside the status panel. Walking reverses every two seconds. Healthy idle puppies trot for four seconds every fourteen seconds.
+- Both awake modes use unsigned elapsed milliseconds, independent of BLE clock synchronization. The game and playlist share one RGB565 canvas. The 132×132 play area sits beside the status panel. Walking reverses every two seconds. Healthy idle puppies trot for four seconds every fourteen seconds.
 - Food, joy, energy and health start at 80, 70, 85 and 100 and stay within 0–100. Each active minute costs 2 food, 1 joy and 1 energy (unless napping). Empty food or joy costs 3 health per minute. Food and joy above 25 restore 1 health per minute. There is no permanent loss.
 - “Comer” adds 35 food. “Jugar” adds 35 joy for 8 energy and 4 food. “Pasear” adds 25 joy for 12 energy and 6 food. Both exercise actions require health and food above 25 and at least 12 energy. “Dormir” restores 5 energy every 3 seconds until full. “Despertar” or another care action ends the nap. “Curar” adds 55 health.
 - Short reactions take priority over illness, hunger, sadness and idle movement. A nap displays the night scene. The device sleep timer still applies during play.
+- Messages and deep sleep share a separate rest interval. Every 30 accumulated minutes cost 2 food and 1 joy and restore 5 energy. Health and the incomplete active minute stay unchanged. A requested nap still restores 5 energy per 3 seconds until full. Eight hours starting at the default levels produce 48 food, 54 joy, 100 energy and 100 health.
+- The CPU and flash stay idle during deep sleep. On an accepted wake, apply elapsed time once using the difference between two [RTC-backed system time](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/system/system_time.html) readings. The internal oscillator can drift. A synchronized date is unnecessary. A failed or backwards reading adds no time. A cold start or reboot restores flash without guessing the duration of an outage.
 
 ### Local save schema
 
-Arduino Preferences stores one unsigned 64-bit value in NVS namespace `rocco`, key `state`. Bits 0–27 hold four 7-bit levels (food, joy, energy, health). Bit 28 is reserved, bit 29 marks a nap, bits 30–45 and 46–57 preserve elapsed minute and nap-step milliseconds, and bits 58–63 hold version 1. Invalid data falls back to defaults. The mode is never persisted.
+The [ESP-IDF NVS API](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/storage/nvs_flash.html) reads and commits the same unsigned 64-bit value written by earlier Arduino Preferences builds in namespace `rocco`, key `state`. Bits 0–27 hold four 7-bit levels (food, joy, energy, health). Bit 28 is reserved, bit 29 marks a nap, bits 30–45 and 46–57 preserve elapsed minute and nap-step milliseconds, and bits 58–63 hold version 1. The mode is never persisted.
 
-Write after 1.5 s without another care action, every five minutes during play, when leaving Rocco and before shutdown or remote reboot. Unchanged records skip the write. A sudden power loss can discard progress since the last save. A storage failure displays “Sin grabar” and permits play in RAM.
+Commit immediately after care changes the record, on level or nap changes, after waking, when opening Messages and before deep sleep, OTA start or remote reboot. Skip unchanged records. Animation and menu movement alone do not write flash. A write failure shows “Sin grabar” and retries after five seconds or at the next explicit save. A read error or unknown record blocks writes for the session to protect the existing save. An absent key starts a new pet.
+
+A 24-byte `RTC_DATA_ATTR` snapshot holds the packed state, shutdown time in milliseconds, partial rest interval and CRC-32. Consume only on a validated deep-sleep wake, even if the last flash write failed. Discard invalid snapshots. A complete power loss or software reboot loses the partial rest interval and any changes since the last successful flash commit. No extra NVS keys or partition changes are needed.
 
 ### Christmas sprites and play
 

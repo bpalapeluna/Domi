@@ -1,5 +1,5 @@
 /* Domi UI core: DOM helpers, store, BLE session. Global namespace: D. */
-const D = { state: { config: null, status: {}, fonts: [], online: false }, ev: {}, lastError: '' };
+const D = { state: { config: null, status: {}, fonts: [], online: false, trial: false }, ev: {}, lastError: '' };
 (() => {
   const { state } = D;
   D.$ = (s, r = document) => r.querySelector(s);
@@ -17,11 +17,11 @@ const D = { state: { config: null, status: {}, fonts: [], online: false }, ev: {
   D.h = (tag, attrs, ...kids) => {
     const n = document.createElement(tag), props = [];
     for (const [k, v] of Object.entries(attrs || {})) {
-      if (v == null || v === false) continue;
+      if (v == null || (v === false && !k.startsWith('aria-'))) continue;
       if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
       else if (k === 'class') n.className = v;
       else if (PROPS.has(k)) props.push([k, v]);
-      else n.setAttribute(k, v === true ? '' : v);
+      else n.setAttribute(k, v === true && !k.startsWith('aria-') ? '' : String(v));
     }
     const add = (c) => (Array.isArray(c) ? c.forEach(add) : c != null && c !== false && n.append(c instanceof Node ? c : String(c)));
     kids.forEach(add);
@@ -37,14 +37,14 @@ const D = { state: { config: null, status: {}, fonts: [], online: false }, ev: {
 
   /** Confirm dialog -> Promise<boolean>. */
   D.ask = (msg, okLabel = 'Aceptar', danger = false) => new Promise((res) => {
-    const done = (v) => { m.remove(); res(v); };
-    const m = D.h('div', { class: 'modal', onclick: (e) => e.target === m && done(false) },
-      D.h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true' }, D.h('p', {}, msg),
-        D.h('div', { class: 'row' },
-          D.h('button', { class: 'btn ghost', onclick: () => done(false) }, 'Cancelar'),
-          D.h('button', { class: 'btn' + (danger ? ' danger' : ''), onclick: () => done(true) }, okLabel))));
+    const m = D.h('dialog', { class:'confirm', 'aria-labelledby':'question' },
+      D.h('p', {id:'question'}, msg),
+      D.h('div', {class:'row'},
+        D.h('button',{class:'btn ghost',onclick:()=>m.close()},'Cancelar'),
+        D.h('button',{class:'btn'+(danger?' danger':''),onclick:()=>m.close('yes')},okLabel)));
+    m.onclose = () => { m.remove(); res(m.returnValue==='yes'); };
     document.body.append(m);
-    D.$('.btn:last-child', m).focus();
+    m.showModal();
   });
 
   D.newMessage = (o = {}) => ({
@@ -58,14 +58,31 @@ const D = { state: { config: null, status: {}, fonts: [], online: false }, ev: {
   D.photos = new Map();
   D.images = () => [...new Set([...(state.status.images || []), ...D.photos.keys()])];
 
-  function connected(value) {
-    state.online = value;
-    D.$('#offline').hidden = value;
-    for (const selector of ['main', '#tabs', '#disconnect']) D.$(selector).hidden = !value;
-    if (value) return;
+  /** Keep focus and navigation inside the active workspace. */
+  D.workspace = (visible) => {
+    D.$('#offline').hidden = visible;
+    D.$('#desk').hidden = !visible;
+    D.$('#desk').inert = false;
+    D.$('#update').inert = false;
     D.$('#editor').hidden = true;
+    D.$('#pairing').close();
+    D.$('#guide').close();
+    D.$('#letter').close();
     document.body.classList.remove('noscroll');
+    document.body.classList.toggle('editing', visible);
+    if (!visible) return D.$('#pair').focus();
+    D.$('#disconnect').textContent = state.trial ? 'Salir' : 'Desconectar';
+    D.emit('workspace');
+    D.emit('state');
+  };
+
+  function disconnected() {
+    if (!clip && !state.online) return;
     clip = null;
+    if (!state.online) return;
+    state.online = false;
+    document.querySelectorAll('.confirm[open]').forEach(dialog => dialog.close());
+    D.workspace(false);
     D.emit('offline');
   }
 
@@ -112,6 +129,7 @@ const D = { state: { config: null, status: {}, fonts: [], online: false }, ev: {
   }
 
   D.saveConfig = async (cfg = state.config) => {
+    if (state.trial) return D.trial.save(cfg);
     if (D.saving || D.updating || !clip) return false;
     D.saving = true;
     const session = clip;
@@ -126,7 +144,9 @@ const D = { state: { config: null, status: {}, fonts: [], online: false }, ev: {
       if (session !== clip) return false;
       document.body.classList.add('sending');
       await transfer(session, names);
+      if (session !== clip) return false;
       const result = await session.command('config', next);
+      if (session !== clip) return false;
       state.config = D.landscapeConfig(result.config);
       state.status.images = result.images;
       if (result.warning) D.toast(result.warning, 'err');
@@ -142,46 +162,64 @@ const D = { state: { config: null, status: {}, fonts: [], online: false }, ev: {
 
   D.load = async () => {
     if (!state.online || refreshing || D.saving || D.updating || document.hidden) return;
+    const session = clip;
     refreshing = true;
     const result = await D.api('status', undefined, { quiet: true });
     refreshing = false;
-    if (!result) return;
+    if (!result || session !== clip || D.saving) return;
     state.status = result.status;
     D.emit('status');
   };
 
   async function connect() {
     const button = D.$('#retry');
+    if (state.trial || state.online || clip || button.disabled || D.updating || D.saving) return;
+    D.connecting = true;
     button.disabled = true;
+    button.textContent = 'Buscando tu clip…';
+    D.$('#notice').textContent = '';
+    let session;
     try {
-      clip = await ClipBLE.connect(() => connected(false));
-      const result = await clip.command('state');
-      if (!result.config?.messages?.length || !result.status?.images || !result.fonts?.length)
+      session = await ClipBLE.connect(() => {
+        if (session && clip === session) disconnected();
+      });
+      clip = session;
+      const result = await session.command('state');
+      if (!Array.isArray(result.config?.messages) || !result.config.messages.length ||
+          !Array.isArray(result.status?.images) || !Array.isArray(result.fonts) || !result.fonts.length)
         throw Error('El clip envió una configuración inválida.');
-      Object.assign(state, { config: D.landscapeConfig(result.config), status: result.status, fonts: result.fonts });
       const tz = -new Date().getTimezoneOffset();
-      state.config.tz = tz;
-      await clip.command('time', { epoch: Math.floor(Date.now() / 1000), tz });
-      connected(true);
-      D.emit('state');
+      await session.command('time', { epoch: Math.floor(Date.now() / 1000), tz });
+      if (session !== clip) throw Error('El clip se desconectó.');
+      Object.assign(state, {config:D.landscapeConfig({...result.config,tz}),status:result.status,fonts:result.fonts});
+      state.online = true;
+      D.workspace(true);
       D.emit('online');
     } catch (error) {
       clip?.close();
-      connected(false);
-      if (error.name !== 'NotFoundError') report(error);
-    } finally { button.disabled = false; }
+      disconnected();
+      report(error, true);
+      const message = error.name === 'NotFoundError' ? 'No elegiste ningún clip. Mantén presionado Elegir y vuelve a intentarlo.' : D.lastError;
+      D.$('#notice').textContent = message;
+      if (!D.$('#pairing').open) D.toast(message, 'err');
+    } finally {
+      D.connecting = false;
+      button.disabled = false;
+      button.textContent = 'Conectar por Bluetooth';
+    }
   }
 
   D.start = () => {
     const button = D.$('#retry');
+    D.$('#disconnect').onclick = () => state.trial ? D.trial.leave() : clip?.close();
     if (!window.isSecureContext || !navigator.bluetooth?.requestDevice) {
       D.$('#notice').textContent = !window.isSecureContext ? 'Abre esta página con HTTPS para usar Bluetooth.'
         : 'Este navegador no admite Web Bluetooth. Usa Chrome en Android o en un ordenador compatible.';
-      button.disabled = true;
+      button.textContent = 'Probar sin clip';
+      button.onclick = D.trial.enter;
       return;
     }
     button.onclick = connect;
-    D.$('#disconnect').onclick = () => clip?.close();
     setInterval(D.load, 30000);
   };
 })();

@@ -14,6 +14,10 @@
   const button = (label, onclick, secondary = false) =>
     h('button', {type:'button', class: secondary ? 'btn ghost' : 'btn', onclick}, label);
 
+  function reconnect(title, detail) {
+    show(title, detail, button('Entendido', () => { panel.hidden=true; }, true));
+  }
+
   function offer(release, message) {
     const later = () => { dismissed = release.version; panel.hidden = true; };
     const actions = h('div', {class:'row'},
@@ -47,7 +51,7 @@
 
   function lock(value) {
     busy = value;
-    for (const selector of ['main', '#tabs', '#disconnect', '#editor', '#retry'])
+    for (const selector of ['#desk', '#editor', '#offline', '#retry'])
       D.$(selector).inert = value;
   }
 
@@ -87,10 +91,10 @@
     try {
       await transfer(release);
       pending = release.version;
-      show('Actualización enviada', 'El clip se reiniciará. Cuando vuelva Rocco, conéctalo otra vez para confirmar la versión.');
+      reconnect('Actualización enviada', 'El clip se reiniciará. Cuando vuelva Rocco, conéctalo otra vez para confirmar la versión.');
     } catch (error) {
       if (state.online) offer(release, error.message || 'No se pudo actualizar el clip.');
-      else show('Se interrumpió la conexión', 'Vuelve a conectar el clip para comprobar la versión y reintentar si hace falta.');
+      else reconnect('Se interrumpió la conexión', 'Vuelve a conectar el clip para comprobar la versión y reintentar si hace falta.');
     } finally { lock(false); }
   }
 
@@ -120,6 +124,7 @@
     ++generation;
     if (!pending && !busy) panel.hidden = true;
   });
+  D.on('workspace', () => { panel.hidden = true; });
   D.on('online', () => {
     panel.hidden = true;
     dismissed = '';

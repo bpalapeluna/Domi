@@ -1,7 +1,7 @@
 /* Draw / photo -> RGB565 image upload + gallery. */
 (() => {
   const { h, state } = D;
-  const TOOLS = [['brush', '✏️ Pincel'], ['eraser', '🧽 Borrar'], ['fill', '🪣 Rellenar'], ['line', '📏 Línea'], ['rect', '▭ Cuadro'], ['ellipse', '⭕ Óvalo'], ['text', '🔤 Texto']];
+  const TOOLS = [['brush', 'Pincel'], ['eraser', 'Borrar'], ['fill', 'Rellenar'], ['line', 'Línea'], ['rect', 'Cuadro'], ['ellipse', 'Óvalo'], ['text', 'Texto']];
 
   const W = 240, H = 135;
   let cv, ctx, tool = 'brush', size = 4, color = '#FF3D9A', bgc = '#000000', txt = 'Hola', tsize = 28;
@@ -10,7 +10,7 @@
   const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
   const slug = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24);
   const push = () => { if (stack.length >= 20) stack.shift(); stack.push(ctx.getImageData(0, 0, W, H)); undoBtn.disabled = false; };
-  const undo = () => { const s = stack.pop(); if (s) ctx.putImageData(s, 0, 0); undoBtn.disabled = !stack.length; };
+  const undo = () => { finishPhoto(); const s = stack.pop(); if (s) ctx.putImageData(s, 0, 0); undoBtn.disabled = !stack.length; };
   const fillAll = (c) => { push(); ctx.fillStyle = c; ctx.fillRect(0, 0, W, H); };
 
   function initCanvas() {
@@ -72,6 +72,7 @@
 
   function bindCanvas() {
     cv.addEventListener('pointerdown', (e) => {
+      if (ph) return;
       e.preventDefault(); cv.setPointerCapture(e.pointerId);
       const p = pt(e); push();
       if (tool === 'fill') return flood(p);
@@ -146,13 +147,13 @@
     if (!ph) return photoBox.replaceChildren();
     const slide = (lab, k) => h('label', { class: 'field' }, h('span', { class: 'lbl' }, lab),
       h('input', { type: 'range', min: -100, max: 100, value: ph[k], oninput: (e) => { ph[k] = +e.target.value; drawPhoto(); } }));
-    photoBox.replaceChildren(h('div', { class: 'card sec' }, h('h3', {}, '📷 Ajustar foto'),
+    photoBox.replaceChildren(h('div', { class: 'sec' }, h('h3', {}, 'Ajustar foto'),
       h('div', { class: 'chips seg' }, [[false, 'Ajustar'], [true, 'Recortar']].map(([v, l]) =>
         h('button', { type: 'button', class: 'chip' + (ph.cover === v ? ' on' : ''), onclick: () => { ph.cover = v; drawPhoto(); renderPhotoBox(); } }, l))),
       slide('Brillo', 'br'), slide('Contraste', 'ct'),
       h('div', { class: 'row' },
         h('button', { class: 'btn ghost', onclick: () => { ph.rot = (ph.rot + 1) % 4; drawPhoto(); } }, '↻ Girar'),
-        h('button', { class: 'btn', onclick: finishPhoto }, '✔️ Listo'))));
+        h('button', { class: 'btn', onclick: finishPhoto }, 'Listo'))));
   }
 
   // ---- upload / gallery ----
@@ -163,8 +164,9 @@
     return buf;
   }
   async function upload() {
+    finishPhoto();
     const name = slug(nameIn.value) || 'dibujo-' + Date.now();
-    if (state.status.images.includes(name)) return D.toast('Elige otro nombre para conservar la foto actual.', 'err');
+    if (D.images().includes(name)) return D.toast('Elige otro nombre para conservar la foto actual.', 'err');
     D.photos.set(name, { buffer: encode(), thumb: cv.toDataURL('image/png') });
     nameIn.value = '';
     renderGallery();
@@ -176,6 +178,8 @@
     D.editor.open(msgs.length, D.newMessage({ name: name.slice(0, 24), text: '', bg: 'image', image: name }));
   }
   async function remove(name) {
+    if (state.config.messages.some(m=>m.bg==='image' && m.image===name))
+      return D.toast('Cambia primero el fondo de los mensajes que usan esta imagen.','info');
     if (state.status.images.includes(name)) return D.toast('Al guardar la lista se eliminan del clip los fondos sin uso.', 'info');
     if (!await D.ask('¿Quitar esta foto de la pestaña?', 'Quitar', true)) return;
     D.photos.delete(name);
@@ -183,11 +187,11 @@
   }
   function renderGallery() {
     const imgs = D.images();
-    gal.replaceChildren(h('h3', {}, `🖼️ Mis imágenes (${imgs.length})`), imgs.length ? '' : h('p', { class: 'hint' }, 'Todavía no hay imágenes.'),
+    gal.replaceChildren(h('h3', {}, `Mis imágenes (${imgs.length})`), imgs.length ? '' : h('p', { class: 'hint' }, 'Todavía no hay imágenes.'),
       h('div', { class: 'gal' }, imgs.map((n) => h('div', { class: 'gitem' },
-        D.photos.get(n)?.thumb ? h('img', { src: D.photos.get(n)?.thumb, alt: n }) : h('div', { class: 'ph' }, '🖼️'), h('strong', {}, n),
+        D.photos.get(n)?.thumb ? h('img', { src: D.photos.get(n)?.thumb, alt: n }) : h('div', { class: 'ph' }, D.icon('image')), h('strong', {}, n),
         h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: () => useBg(n) }, 'Fondo'),
-          state.status.images.includes(n) ? h('small', { class: 'hint' }, 'En el clip') : h('button', { class: 'ib', 'aria-label': 'Borrar ' + n, onclick: () => remove(n) }, '🗑'))))));
+          state.status.images.includes(n) ? h('small', { class: 'hint' }, 'En el clip') : h('button', { class: 'ib', 'aria-label': 'Borrar ' + n, onclick: () => remove(n) }, D.icon('trash')))))));
   }
 
   // ---- UI ----
@@ -202,27 +206,46 @@
   function mount(c) {
     root = c;
     cv = h('canvas', { class: 'cv', 'aria-label': 'Lienzo de dibujo' });
-    optBox = h('div', {}); photoBox = h('div', {}); gal = h('section', { class: 'card sec' });
+    optBox = h('div', {}); photoBox = h('div', {class:'photo'}); gal = h('section', { class:'sec gallery' });
     nameIn = h('input', { type: 'text', maxlength: 24, placeholder: 'mi-dibujo', 'aria-label': 'Nombre de la imagen' });
-    undoBtn = h('button', { class: 'btn ghost sm', disabled: true, onclick: undo }, '↩️ Deshacer');
+    undoBtn = h('button', { class: 'btn ghost sm', disabled: true, onclick: undo }, 'Deshacer');
     const toolBtns = () => h('div', { class: 'chips', role: 'radiogroup', 'aria-label': 'Herramienta' }, TOOLS.map(([t, l]) =>
       h('button', { type: 'button', role: 'radio', class: 'chip' + (tool === t ? ' on' : ''), 'aria-checked': tool === t, onclick: () => { tool = t; tb.replaceWith((tb = toolBtns())); renderOpts(); } }, l)));
     let tb = toolBtns();
-    root.append(h('div', { class: 'hd' }, h('h2', {}, 'Dibuja o sube una foto')),
-      h('div', { class: 'cvwrap' }, cv),
-      h('div', { class: 'card sec' }, tb, optBox,
-        h('div', { class: 'colorrow' }, h('input', { type: 'color', value: color.toLowerCase(), 'aria-label': 'Color del pincel', id: 'dcolor', oninput: (e) => { color = e.target.value.toUpperCase(); } }),
-          h('div', { class: 'sw' }, D.PALETTE.map((p) => h('button', { type: 'button', class: 'swatch', style: `background:${p}`, 'aria-label': p, onclick: () => { color = p; D.$('#dcolor').value = p.toLowerCase(); } })))),
-        h('div', { class: 'row wrap' }, undoBtn,
-          h('button', { class: 'btn ghost sm', onclick: async () => { if (await D.ask('¿Borrar todo el dibujo?', 'Limpiar', true)) { bgc = '#000000'; fillAll(bgc); } } }, '🧹 Limpiar'),
-          h('button', { class: 'btn ghost sm', onclick: () => { bgc = color; fillAll(color); } }, '🎨 Fondo de color'),
-          h('label', { class: 'btn ghost sm' }, '📷 Foto', h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: (e) => { loadPhoto(e.target.files[0]); e.target.value = ''; } })))),
-      photoBox,
-      h('div', { class: 'card sec' }, h('h3', {}, 'Preparar imagen'),
-        h('label', { class: 'field' }, h('span', { class: 'lbl' }, 'Nombre (letras, números, - y _)'), nameIn),
-        h('button', { class: 'btn big', onclick: upload }, 'Añadir a la galería de esta pestaña')),
+    const picker=h('label', {class:'btn sm'}, 'Subir foto',
+      h('input',{type:'file',class:'file',accept:'image/*',onchange:e=>{loadPhoto(e.target.files[0]);e.target.value='';}}));
+    const tools=h('div',{class:'stack paint'},tb,optBox,
+      h('div',{class:'colorrow'},
+        h('input',{type:'color',value:color.toLowerCase(),'aria-label':'Color del pincel',id:'dcolor',oninput:e=>{color=e.target.value.toUpperCase();}}),
+        h('div',{class:'sw'},D.PALETTE.map(p=>h('button',{type:'button',class:'swatch',style:'background:'+p,
+          'aria-label':p,onclick:()=>{color=p;D.$('#dcolor').value=p.toLowerCase();}})))),
+      h('div',{class:'row wrap'},
+        h('button',{class:'btn ghost sm',onclick:()=>{bgc=color;fillAll(color);}},'Fondo de color'),
+        h('button',{class:'btn ghost sm',onclick:async()=>{
+          if(await D.ask('¿Borrar todo el dibujo?','Limpiar',true)){bgc='#000000';fillAll(bgc);}
+        }},'Limpiar')));
+    root.append(
+      h('div',{class:'hd'},h('h2',{},'Fotos y dibujos'),picker),
+      h('div',{class:'studio'},
+        h('div',{class:'stack canvas-block'},h('div',{class:'cvwrap'},cv),
+          h('div',{class:'row'},h('small',{class:'hint'},'240 × 135 px'),undoBtn)),
+        h('div',{class:'stack'},photoBox,tools)),
+      h('div',{class:'add-image'},
+        h('label',{class:'field'},h('span',{class:'lbl'},'Nombre de la imagen'),nameIn),
+        h('button',{class:'btn',onclick:upload},'Añadir a la galería')),
+      h('p',{class:'hint'},'La galería dura hasta que cierres esta pestaña. Al guardar un mensaje con una foto, la foto se envía al clip si está conectado.'),
       gal);
     initCanvas(); bindCanvas(); renderOpts(); renderGallery();
+    let owner=D.photos;
+    D.on('workspace',()=>{
+      if(owner===D.photos) return;
+      owner=D.photos;
+      nameIn.value='';
+      bgc='#000000';
+      txt='Hola';
+      initCanvas();
+      renderOpts();
+    });
     D.on('state', renderGallery);
   }
 

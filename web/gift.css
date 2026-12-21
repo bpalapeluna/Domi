@@ -1,0 +1,77 @@
+.landscape,#meadow,.petals{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
+.landscape{z-index:-1;background:#a5e5ff}
+#meadow,.sprite,.logo,.brand img{image-rendering:pixelated}
+.petals i{position:absolute;top:-5%;width:8px;height:5px;background:#ffe0dc;box-shadow:3px 2px #ffaec1;animation:drift 13s linear infinite}
+.petals i:nth-child(3n){width:5px;height:4px;opacity:.8}
+@keyframes drift{
+  0%{transform:translate(0,0)}
+  26%{transform:translate(-6vw,28vh) rotate(110deg)}
+  55%{transform:translate(-2vw,57vh) rotate(280deg)}
+  85%,100%{transform:translate(-12vw,94vh) rotate(490deg);opacity:0}
+}
+#offline{position:relative;height:max(100dvh,320px);isolation:isolate}
+.key{
+  position:absolute;top:calc(var(--top) + clamp(1rem,3.7vh,2.3rem));height:50px;width:52px;
+  border:3px solid var(--ink);border-radius:12px;padding:0;
+  box-shadow:inset 0 -4px #f1c6aa,0 3px var(--ink),0 6px #452d4429
+}
+.letter{left:clamp(1rem,3vw,3rem)}
+.letter svg{width:29px;margin-top:-2px}
+.help{right:clamp(1rem,3vw,3rem);font:700 2rem var(--pixel);padding-bottom:4px}
+h1{position:absolute;left:50%;top:23%;transform:translate(-50%,-50%);width:min(85vw,77svh,730px);line-height:0}
+.logo{width:100%;height:auto}
+h1::before,h1::after{
+  position:absolute;content:'';background:#fff7a1;width:4.4%;aspect-ratio:1;top:35%;left:-6%;
+  clip-path:polygon(40% 0,60% 0,60% 26%,75% 26%,75% 40%,100% 40%,100% 60%,75% 60%,75% 75%,60% 75%,60% 100%,40% 100%,40% 75%,25% 75%,25% 60%,0 60%,0 40%,25% 40%,25% 25%,40% 25%);
+  animation:shine 2.8s ease-in-out infinite
+}
+h1::after{left:101%;top:45%;animation-delay:-1.3s}
+@keyframes shine{50%{transform:scale(.62)}}
+.pup{position:absolute;left:50%;bottom:35%;transform:translateX(-50%);width:clamp(115px,min(47vw,23svh),285px);aspect-ratio:1}
+.pup::before{
+  content:'';position:absolute;width:98%;left:1%;height:10%;background:#407f4a77;bottom:0;
+  clip-path:polygon(13% 0,87% 0,87% 18%,96% 18%,96% 32%,100% 32%,100% 70%,92% 70%,92% 85%,77% 85%,77% 100%,23% 100%,23% 85%,8% 85%,8% 70%,0 70%,0 32%,4% 32%,4% 18%,13% 18%)
+}
+.sprite{display:block;position:relative;width:100%;height:100%;background:url(rocco-sheet.png) 0 0/400% 800% no-repeat;animation:idle 1.45s steps(4) infinite}
+@keyframes idle{to{background-position-x:133.333333%}}
+.pup.happy .sprite{background-position-y:14.285714%;animation:idle .57s steps(4) infinite,jump .56s steps(6) 2}
+@keyframes jump{40%{transform:translateY(-12%)}}
+.heart{position:absolute;width:20%;height:17%;left:40%;top:-25%;background:#ff5571;animation:float 2.4s ease-in-out infinite;
+  clip-path:polygon(0 16%,14% 16%,14% 0,40% 0,40% 16%,60% 16%,60% 0,86% 0,86% 16%,100% 16%,100% 50%,86% 50%,86% 66%,72% 66%,72% 83%,58% 83%,58% 100%,42% 100%,42% 83%,28% 83%,28% 66%,14% 66%,14% 50%,0 50%);
+  box-shadow:inset 0 -1.2svh #e43e63}
+.heart::after{content:'';position:absolute;left:16%;top:19%;width:15%;height:19%;background:#ffdfdc}
+.happy .heart{animation:float .45s ease-in-out infinite;scale:1.22}
+@keyframes float{50%{transform:translateY(-15%)}}
+.welcome-actions{
+  position:absolute;top:69%;left:50%;transform:translateX(-50%);
+  display:grid;justify-items:center;gap:clamp(12px,2svh,22px);width:100%
+}
+.btn.start{
+  font-size:clamp(1.3rem,min(6.4vw,3.25svh),1.85rem);letter-spacing:-.035em;
+  border:3px solid var(--ink);border-radius:14px;gap:.6em;background:#ff9aaa;
+  padding:.55em 1.12em .66em;box-shadow:inset 0 5px #ffc9c1,inset 0 -6px #ed6d86,0 5px var(--ink),0 10px #4b353433
+}
+.start svg{width:.83em;height:1.03em}
+#try{min-height:44px;padding:0 .8em;font:700 clamp(1rem,2.4svh,1.32rem) var(--pixel);text-shadow:0 1px #fffbcc}
+#try span{display:inline-block;transition:transform .18s}
+#try:hover span{transform:translateX(4px)}
+#try:hover{text-decoration:underline;text-underline-offset:4px}
+#letter{font-size:1.09rem;padding:2rem}
+#letter h2,.signature{color:var(--rose)}
+#guide .btn{margin-top:1.25rem}
+.signature{display:flex;align-items:center;justify-content:end;gap:10px;font:700 1.65rem var(--pixel);margin-top:1em}
+.signature svg{width:27px;transform:rotate(15deg)}
+@media(max-aspect-ratio:3/4){
+  h1{top:25%}
+  .pup{width:min(44vw,22svh)}
+  .key{width:46px;height:44px}
+}
+@media(max-height:520px){
+  h1{width:min(61svh,65vw);top:20%}
+  .pup{width:23svh}
+  .key{top:12px;width:44px;height:42px}
+  .welcome-actions{top:68%;gap:5px}
+  .btn.start{font-size:1.15rem;min-height:41px}
+  #try{min-height:38px}
+  .heart{top:-24%}
+}

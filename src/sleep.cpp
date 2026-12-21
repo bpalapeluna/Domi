@@ -1,6 +1,6 @@
-// True power-off: radios, panel, backlight and battery divider off, ext1 wake on confirm.
+// Deep sleep: retain only the RTC snapshot and clock needed to catch up on button wake.
 #include "power.h"
-#include "pet.h"
+#include "rocco_runtime.h"
 #include "config.h"
 #include "display.h"
 #include "ble.h"
@@ -40,7 +40,7 @@ static void waitRelease() {
 
 void powerSleep() {
   Serial.println("[power] power off");
-  petSave();
+  roccoPrepareSleep();
   bleStop();
   displaySleep();             // backlight PWM 0 + ST7789 sleep-in; screen is blank while waiting
   for (gpio_num_t p : HELD_LOW) holdLow(p);
@@ -49,7 +49,8 @@ void powerSleep() {
   logIf(esp_sleep_enable_ext1_wakeup(1ULL << PIN_BTN_CONFIRM, ESP_EXT1_WAKEUP_ALL_LOW), "ext1 wakeup");
   // ext1 needs no RTC peripherals; GPIO35 relies on the board's external pull-up.
   logIf(esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_OFF), "pd RTC_PERIPH");
-  logIf(esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_SLOW_MEM, ESP_PD_OPTION_OFF), "pd RTC_SLOW_MEM");
+  // Keep RTC_DATA_ATTR and the RTC timer calibration through accidental button wakes.
+  logIf(esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_SLOW_MEM, ESP_PD_OPTION_ON), "pd RTC_SLOW_MEM");
   logIf(esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_FAST_MEM, ESP_PD_OPTION_OFF), "pd RTC_FAST_MEM");
   logIf(esp_sleep_pd_config(ESP_PD_DOMAIN_XTAL, ESP_PD_OPTION_OFF), "pd XTAL");
   esp_deep_sleep_start();

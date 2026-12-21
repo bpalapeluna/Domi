@@ -1,8 +1,8 @@
 {
   "target": "domi-t-display-v1",
-  "version": "2.2.3",
-  "size": 1067712,
-  "sha256": "efe676254a9d26e9e230f71a70c85360a1fad082f1779740abbcc7c38f568022",
-  "notes": "Prueba de velocidad por Bluetooth. Sin cambios de funcionamiento.",
-  "signature": "9165e26720b51da7ef83ffcd643984100650c55eb9c38d5a7ed2563eb1c9d46ab12729632e8dfcf6a3e07b1bc40eff4b4f087cd3e6ea6376dd93b4d6163f80b7"
+  "version": "2.2.4",
+  "size": 1066672,
+  "sha256": "ad084f734d2a417dd0502781852e131ce85072058a56ba8fa60990536a967ad4",
+  "notes": "Rocco descansa y siente hambre más despacio al apagar el clip o mostrar Mensajes. Conserva la salud y guarda cada cuidado que cambia su estado.",
+  "signature": "9fb95261dafa3d596726f28a248c870ac4a0482e85b66d405a82a99222d1b93370131b8483ec181382fc0880444044ad785f8cf79ef7e10576e5b1847880af6b"
 }

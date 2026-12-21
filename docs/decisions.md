@@ -1,5 +1,16 @@
 # Decisions
 
+## 2026-12-21 — A gift that can open without a clip
+- Keep the static editor, real GATT transport, firmware and original pixel art. Draw a responsive landscape in browser coordinates and reuse the idle and happy frames directly from a copy of the original sprite sheet. A fixed illustration would lose the edges or crowd the controls on a phone.
+- Make the letter and local trial available without Bluetooth. Keep trial edits and photos in a separate, temporary workspace. Only an explicit connection can initiate device discovery. A local draft must never replace a real playlist on connection or trigger an update check.
+- Keep typography and art on the same host. Use native modal dialogs for help and confirmations and keep the editor, tabs and keyboard focus in sync with the active view.
+
+## 2026-12-21 — Rest during Messages and deep sleep
+- The owner wants slower hunger, rest and stable health during both absences. The original game paused in both modes. Applying active decay overnight would empty the initial food bar in 40 minutes. Count half-hour intervals separately from the active minute and keep explicit naps at their usual pace.
+- Reuse the original game model, version 1 save, controls and renderers. The original controller is part of the protected file set, so select one shared controller through PlatformIO and exclude the archived `src/pet.cpp` in every edition. Keep the model and controller on the main loop.
+- Use unsigned uptime in Messages. The phone can set the system clock over BLE at any point while awake. Take the RTC time only at shutdown and the next accepted deep-sleep wake. Retain a checked 24-byte snapshot in RTC slow memory, including the partial interval. This costs retention current but avoids periodic CPU wakeups, extra flash writes during sleep and dependence on a synchronized calendar. Measure board current and clock drift on hardware.
+- Commit changed needs and nap progress straight to the existing NVS key. A cold boot loads that key without estimating time without power. The incomplete half hour is volatile across cold boots and software restarts. Retry write failures, protect unreadable records and keep the existing on-screen warning.
+
 ## 2026-12-21 — Reduce BLE round trips during updates
 - Chrome on macOS took about 20 minutes to reach 85% for the owner. The previous uploader latched the first ATT budget and awaited a response per packet. Only two of 261 aligned blocks matched across 2.2.0 and 2.2.1, so skipping identical blocks at fixed offsets would have saved little.
 - Recheck the payload budget before the transfer. Use bounded writes without response only if the platform, GATT characteristic and authenticated update session support them. Serialize browser operations, keep acknowledged checkpoints and commit each block only after offset, length and CRC checks. Retry only an uncommitted block, reduce burst size and fall back to the existing path. Keep signature, final image readback and rollback checks unchanged.
