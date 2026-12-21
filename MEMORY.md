@@ -98,3 +98,9 @@
 - Challenge: keep the drawings on the real display and leave captions editable. Compose a fixed-size pixel font over 15 local backgrounds, keep the rotating tree native and warn about text overflow. Reuse the photo encoder and stable image names across saves, backups and reconnects.
 - Challenge: browsing must preserve the clip's limited image slots and current mode. Defer encoding until a connected save and skip playback commands after canceling an unsent preview.
 - Verified 54 tests, 11 Chrome viewport sizes, trial isolation and native and fallback photo import. Simulated GATT verified all 15 distinct 64,800-byte payloads against gallery pixels, the native tree, full storage, cancellation, edits and reuse after reconnect. All 28 original art, game source and release file hashes matched. No deployment or physical clip test.
+
+## 2026-12-21 — Factory postcards, 2.2.5
+- The owner selected only the battery and rainy afternoon Ideas for both a new trial and fresh firmware. Keep their original editable captions, 12-second timing and order. Existing saved messages and the Rocco boot mode are unchanged.
+- Challenge: the browser normally uploads artwork on save. Generate 6,186 bytes of compressed runs from the same drawing code and install the two backgrounds on first boot before saving JSON. Reuse a committed slot after interrupted writes and leave OTA trial boots untouched.
+- Challenge: the earlier USB command failed with a missing factory binary after the build directory disappeared. Rebuilt the combined image and kept a versioned local copy outside the build directory. Verified bootloader, partitions, OTA initialization, application and both compressed drawings against Chrome.
+- Signed 2.2.5 locally. The application is 1,073,088 bytes and fits both slots. The combined USB image is 1,138,624 bytes. All 56 tests and Chrome checks at 11 viewport sizes passed. No publication, erase, upload or physical display test.

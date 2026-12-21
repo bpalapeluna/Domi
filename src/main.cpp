@@ -17,11 +17,11 @@ void setup() {
   Serial.begin(115200);
   Serial.println("\n[domi] boot");
   powerInit();
+  const bool imagesReady = imagesInit();  // First boot installs postcard backgrounds before saving JSON.
   const bool configReady = configInit(!otaPendingBoot());
   powerWakeCheck();  // before BLE: accidental button wakes go straight back to sleep
   const bool displayReady = displayInit(config().rotation, 255);
   if (!displayReady) Serial.println("[domi] display init failed");
-  const bool imagesReady = imagesInit();
   playerInit();
   petInit();
   otaCheckBoot(configReady && displayReady && imagesReady);

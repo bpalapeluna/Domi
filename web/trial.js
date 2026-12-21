@@ -9,13 +9,10 @@
   ].map(([id,label],index)=>({id,label,latin1:index<3}));
 
   function initial() {
-    const message = fields => D.newMessage({font:'efont',...fields});
+    const messages = ['domi-p1-battery','domi-p1-reading'].map(key =>
+      D.postcards.message(D.postcards.lookup(key)));
     return {v:1,brightness:255,rotation:1,cycle:true,order:'seq',sleepMin:0,
-      tz:-new Date().getTimezoneOffset(),current:0,messages:[
-        message({name:'Un saludo de Rocco',text:'¡Hola, Domi!',bg:'hearts',bgColor:'#562440',color:'#ffe5d6',anim:'pulse'}),
-        message({name:'Hora de pasear',text:'¿Paseamos?\n{hora}',bg:'stars',bgColor:'#192e5f',color:'#ffe593',anim:'wave'}),
-        message({name:'Para ti',text:'Te quiero',font:'ipa_serif',bg:'confetti',bgColor:'#963956',anim:'typewriter'}),
-      ]};
+      tz:-new Date().getTimezoneOffset(),current:0,messages};
   }
 
   function enter() {

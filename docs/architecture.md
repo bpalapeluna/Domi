@@ -15,6 +15,8 @@ flowchart LR
   Welcome -->|Connect and choose Domi-Clip| Browser[Connected editor + canvas]
   Cards[Local postcard collection] -->|Editable draft| Playground
   Cards -->|Editable draft| Browser
+  Cards -->|Generate battery and reading scenes| Factory[Compressed RGB565 runs in firmware]
+  Factory -->|Initialize missing factory backgrounds| Slots
   Browser -->|Save missing backgrounds| Encode[Photo and postcard RGB565 encoder]
   Encode --> BLE
   Browser <-->|Web Bluetooth| BLE[NimBLE GATT]
@@ -60,6 +62,7 @@ flowchart LR
 - `web/postcards.js` supplies 16 editable Ideas. `postcard-art.js` and `postcard-scenes.js` draw 15 backgrounds and a thumbnail for the native rotating tree. Captions use the clip's text renderer, including live tokens. The editor checks fixed pixel text against the 240 × 135 display with the longest Spanish day name.
 - Built-in image names use `domi-p1-<scene>`. The gallery can reconstruct thumbnails from these identifiers after a reconnect. A connected save encodes each missing drawing once with the same RGB565 encoder as photos. Each distinct saved drawing uses one of 15 shared slots. Browsing and canceling new drawings use none. The tree uses `bg: "xmas"` and requires no image slot.
 - `web/trial.js` keeps example messages, settings and a separate photo map in this page's memory. Closing the workspace keeps saved examples until reload. Switching between trial and device clears the drawing surface. Trial mode has no Bluetooth operations, update polling, device status, power actions or backup import. A connection always reads the clip's configuration. The user can explicitly export a JSON backup, which excludes pixels.
+- A new trial and a fresh clip use the battery and rainy afternoon postcards in that order, each for 12 seconds. The battery percentage is a live token. The trial shows an offline label when no device reading is available. The Ideas catalog remains independent.
 - Serve `web/fonts/` with its licenses. The Latin variable WOFF2 files come from `@fontsource-variable/nunito` and `@fontsource-variable/pixelify-sans` 5.3.1 (SIL OFL 1.1). No external font requests or runtime packages are needed.
 
 ## Deployment
@@ -70,6 +73,12 @@ flowchart LR
 - One-time USB migration for 2.1.0 and earlier: export settings first, retain original pictures and use `pnpm exec "$HOME/.platformio/penv/bin/pio" run -e lilygo-t-display -t upload` on the identified classic T-Display. This installs the bootloader, two-slot table and update receiver. Do not erase flash or upload a filesystem. The application file served by the editor alone cannot migrate the table. The pre-build hook creates compact fonts from the installed LovyanGFX dependency.
 - Choose “Conectar mi clip”. Hold the select button (bottom in default landscape) for one second after boot, click “Conectar por Bluetooth” and select Domi-Clip within 60 seconds. One central at a time. The window limits discovery but there is no pairing PIN or authenticated client identity. Use in a trusted location. Disconnect and hold again to reopen.
 - Run `pnpm test` for protocol, layout, font, sprite and game tests. Host tests use Python 3 and a C++17 compiler (`CXX` or `c++`). On hardware verify a full photo, interrupted transfer, restart, cleanup, 180° flip and deep sleep. Keep originals separately. Browser drafts only last for the tab and JSON backups omit pixels.
+
+### Factory initialization
+
+- Run `pnpm exec node tools/factory-art.cjs` after changing either factory drawing. Commit the generated `src/factory_art.h`. The tests compare the decompressed bytes with the web encoder and check each message field against the trial.
+- Boot locates the image partition before loading settings. A missing or invalid configuration outside an OTA trial installs two ordinary, removable images in free slots, then saves the new playlist. A partial write can be retried on reboot. A valid configuration bypasses this path even if the owner has removed one or both postcards.
+- For an explicitly requested destructive reset only, rebuild with `pnpm exec "$HOME/.platformio/penv/bin/pio" run -e lilygo-t-display` and use the combined `.pio/build/lilygo-t-display/firmware.factory.bin` at address zero with [esptool write-flash --erase-all](https://docs.espressif.com/projects/esptool/en/latest/esp32/esptool/basic-commands.html) on the identified USB port. This erases all settings, photos, game progress and rollback data. The web OTA file contains only the application.
 
 ### Publishing a firmware update
 
@@ -106,7 +115,8 @@ Panel: ST7789 with native controller dimensions 135×240, offset_x 52, offset_y 
 |---|---|
 | `src/main.cpp` | setup/loop wiring only (~35 fps frame tick) |
 | `src/display.*`, `src/landscape.h` | LovyanGFX panel config, horizontal rotation policy, sprite, backlight and button positions |
-| `src/config.h`, `config_json.cpp`, `config_store.cpp` | structs, JSON parse/normalize, LittleFS persistence, defaults |
+| `src/config.h`, `config_json.cpp`, `config_store.cpp` | structs, JSON parse/normalize, LittleFS persistence |
+| `src/config_defaults.cpp`, `factory_images.cpp`, `factory_art.h` | First-boot messages and streamed RGB565 backgrounds |
 | `src/fonts.*` | font table (id, label, latin1) |
 | `src/pet.h`, `src/rocco_runtime.*` | shared local controller, care menu, active and background clocks, save triggers |
 | `src/rocco_storage.*` | NVS record, sleep snapshot and time validation |

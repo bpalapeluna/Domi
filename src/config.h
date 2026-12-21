@@ -60,8 +60,10 @@ void messageToJson(const Message& m, JsonObject out);
 bool configFromJson(JsonVariantConst v, AppConfig& out, String& err);
 void configToJson(const AppConfig& c, JsonObject out);
 
-/** Factory defaults with a few sample messages. */
+/** The two factory postcards, in playback order. */
 AppConfig configDefaults();
+/** Restore missing or unreadable settings, writing images before JSON only outside OTA trials. */
+bool configRestoreDefaults(bool allowRepair);
 
 /** Global live config. */
 AppConfig& config();

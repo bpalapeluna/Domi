@@ -1,6 +1,8 @@
 # TODO
 
-[WIP] high: Await owner review of the illustrated album with only the cherry postcard replaced by Rocco's high five. Confirm the full gift, letter, pairing, caption placement and photo display on the physical clip. Browser checks covered 11 viewport sizes, separate trial storage and all postcard transfers via simulated GATT [web/postcards.js, web/postcard-scenes.js, web/preview.js, web/editor.js, web/api.js, test/postcards.test.cjs]
+[WIP] high: Await owner review of 2.2.5 with battery and rainy afternoon as the only initial messages. Confirm the clean USB boot, real percentage and persistence after editing on hardware. Verified 56 tests, Chrome pixels, interrupted initialization and separate USB and OTA images locally [src/config_store.cpp, src/config_defaults.cpp, src/factory_images.cpp, web/trial.js, test/gift.test.cjs, test/factory_images.test.cjs]
+
+[] high: Await owner review of the illustrated album with only the cherry postcard replaced by Rocco's high five. Confirm the full gift, letter, pairing, caption placement and photo display on the physical clip. Browser checks covered 11 viewport sizes, separate trial storage and all postcard transfers via simulated GATT [web/postcards.js, web/postcard-scenes.js, web/preview.js, web/editor.js, web/api.js, test/postcards.test.cjs]
 
 [] high: Rocco 2.2.4 signed locally. All 47 release tests passed, including recovery, accidental wakes and quiet time in Messages. On the T-Display verify the old save, an immediate care restart, a short wake tap and an overnight sleep. Compare the internal clock and sleep current with the prior build. Await owner confirmation [src/rocco_runtime.*, src/rocco_storage.*, src/sleep.cpp, test/rocco_runtime.test.cjs, web/firmware/]
 

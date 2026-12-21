@@ -1,8 +1,8 @@
 {
   "target": "domi-t-display-v1",
-  "version": "2.2.4",
-  "size": 1066672,
-  "sha256": "ad084f734d2a417dd0502781852e131ce85072058a56ba8fa60990536a967ad4",
-  "notes": "Rocco descansa y siente hambre más despacio al apagar el clip o mostrar Mensajes. Conserva la salud y guarda cada cuidado que cambia su estado.",
-  "signature": "9fb95261dafa3d596726f28a248c870ac4a0482e85b66d405a82a99222d1b93370131b8483ec181382fc0880444044ad785f8cf79ef7e10576e5b1847880af6b"
+  "version": "2.2.5",
+  "size": 1073088,
+  "sha256": "037d67f3601cc3f20d5a8e240e3739863c965d2fe8e1b7cd4cb7b36f7d4e1ac8",
+  "notes": "Los clips recién instalados empiezan con Energía del clip y Tarde de lluvia. Al actualizar se conservan los mensajes que ya guardaste.",
+  "signature": "06ffbea6dcf6b72b090f5ea921c30b6069e97de34890070c99950b645949a00828148e40637a04d97d4a5b15a367ff84f6525dbf3db4c960362b85287cc202df"
 }

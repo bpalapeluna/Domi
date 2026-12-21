@@ -1,5 +1,9 @@
 # Decisions
 
+## 2026-12-21 — First-boot postcard images
+- A clean clip has no browser or stored artwork. Generate compressed RGB565 runs from the two web drawings and expand them in 960-byte blocks at initialization. This keeps the usual renderer, backup format, BLE upload path and image cleanup rules. The two initial drawings occupy two of 15 slots and can be removed normally.
+- Keep typed C++ message defaults and test all fields against the actual web trial. Install missing images before committing a new configuration. A valid existing playlist always wins. OTA trial boots are read-only for factory initialization.
+
 ## 2026-12-21 — Illustrated messages in Ideas
 - Use the clip's supported image background with an independent, editable text layer. A web-only illustration would disappear when saved. Flattening captions into the drawing would prevent changes and stop the time, date and battery fields from updating.
 - Render art locally on a pixel grid, using the original Rocco sheet read-only. Keep built-in backgrounds separate from the user's photo map. Use stable, versioned names to reuse an existing slot and reconstruct the preview after reconnect or backup import. Change the version if the drawing changes.
