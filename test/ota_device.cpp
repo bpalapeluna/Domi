@@ -57,6 +57,15 @@ int esp_ota_get_state_partition(const esp_partition_t*, int* result) { *result =
 int esp_ota_mark_app_valid_cancel_rollback() { ++confirms; return ESP_OK; }
 int esp_ota_mark_app_invalid_rollback_and_reboot() { ++rollbacks; return ESP_OK; }
 
+uint32_t esp_rom_crc32_le(uint32_t crc, const uint8_t* data, uint32_t length) {
+  crc = ~crc;
+  for (uint32_t i=0; i<length; i++) {
+    crc ^= data[i];
+    for (int j=0; j<8; j++) crc = (crc>>1) ^ ((crc&1) ? 0xedb88320U : 0);
+  }
+  return ~crc;
+}
+
 #include "ota.cpp"
 
 bool success(const String& json) { return json.find("\"ok\":true") != String::npos; }
@@ -72,6 +81,29 @@ void receiveImage() {
   assert(otaOpenBlock(4096, 104) && otaAppend(bytes.data() + 4096, 104));
   assert(otaCommitBlock() == R"({"ok":true,"received":4200})");
   assert(flash == bytes && !switches);
+}
+
+/** A dropped packet never reaches flash. Retrying preserves the previous committed block. */
+void burstTransfer() {
+  std::vector<uint8_t> bytes(4200,0x42);
+  const auto checksum = esp_rom_crc32_le(0,bytes.data(),4096);
+  assert(otaBegin({4200}).find("\"fast\":1")!=String::npos);
+  assert(otaCommitBurst(0,checksum)==R"({"retry":0})");
+  otaBurst(0,bytes.data(),128);
+  otaBurst(129,bytes.data(),128);
+  assert(otaCommitBurst(0,checksum)==R"({"retry":0})" && flash.empty());
+  otaBurst(0,bytes.data(),4096);
+  assert(otaCommitBurst(0,checksum+1)==R"({"retry":0})" && flash.empty());
+  for (size_t i=0; i<4096; i+=128) otaBurst(i,bytes.data()+i,128);
+  assert(otaCommitBurst(0,checksum)==R"({"end":4096})" && flash.size()==4096);
+  otaBurst(4096,bytes.data(),105);
+  assert(otaCommitBurst(4096,0)==R"({"retry":4096})" && flash.size()==4096);
+  assert(otaOpenBlock(4096,104) && otaAppend(bytes.data(),104));
+  assert(success(otaCommitBlock()) && flash==bytes);
+  otaCancel();
+  assert(success(otaBegin({4200})));
+  otaBurst(0,bytes.data(),4096);
+  assert(!success(otaCommitBurst(4096,checksum)) && !otaActive() && flash.empty());
 }
 
 int main() {
@@ -105,6 +137,7 @@ int main() {
   receiveImage();
   assert(!otaFinish() && !switches);
   validHash = true;
+  burstTransfer();
   receiveImage();
   assert(otaFinish() && switches == 1 && !otaActive());
   assert(verifyRollbackLater() && !otaPendingBoot());

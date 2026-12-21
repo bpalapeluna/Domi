@@ -34,7 +34,8 @@ void loop() {
   powerUpdate(now);
   bleLoop();
   now = millis();
-  if (now - lastFrame < FRAME_MS) return;
+  // Leave time to drain BLE bursts while retaining live feedback on the display.
+  if (now - lastFrame < (otaActive() ? 150u : FRAME_MS)) return;
   lastFrame = now;
   if (!petActive()) playerUpdate(now);
   if (powerHoldFeedback()) return;  // keep "Apagando..." on screen

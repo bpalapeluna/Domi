@@ -4,6 +4,7 @@
 #include "pet.h"
 #include "power.h"
 #include <esp_ota_ops.h>
+#include <esp_rom_crc.h>
 #include <memory>
 #include <new>
 
@@ -13,6 +14,7 @@ struct Transfer {
   esp_ota_handle_t handle = 0;
   std::unique_ptr<uint8_t[]> buffer;
   size_t total = 0, written = 0, expected = 0, used = 0;
+  bool invalidBurst = false;
   uint8_t digest[32]{};
 };
 Transfer transfer;
@@ -45,7 +47,7 @@ String otaBegin(JsonVariantConst manifest) {
   transfer.slot = slot;
   transfer.total = size;
   powerTouch();
-  return R"({"ok":true})";
+  return R"({"ok":true,"fast":1})";
 }
 
 bool otaOpenBlock(size_t offset, size_t length) {
@@ -63,14 +65,38 @@ bool otaAppend(const uint8_t* data, size_t length) {
   return true;
 }
 
-String otaCommitBlock() {
+static String commit(bool fast) {
   if (!otaActive() || !transfer.expected || transfer.used != transfer.expected)
     return fail("Bloque de actualización incompleto.");
   if (esp_ota_write(transfer.handle, transfer.buffer.get(), transfer.used) != ESP_OK)
     return fail("No se pudo escribir la actualización.");
   transfer.written += transfer.used;
   transfer.expected = transfer.used = 0;
+  if (fast) return String("{\"end\":") + transfer.written + "}";
   return String("{\"ok\":true,\"received\":") + transfer.written + "}";
+}
+
+String otaCommitBlock() { return commit(false); }
+
+/** Ignore the rest of a damaged burst until the acknowledged checkpoint arrives. */
+void otaBurst(size_t offset, const uint8_t* data, size_t length) {
+  if (!otaActive() || transfer.invalidBurst) return;
+  const size_t remaining = transfer.total - transfer.written;
+  if (!transfer.expected) transfer.expected = remaining < ota::BLOCK ? remaining : ota::BLOCK;
+  if (offset != transfer.written + transfer.used || !otaAppend(data, length))
+    transfer.invalidBurst = true;
+}
+
+/** Never write a partial or corrupt block. Both short replies fit the minimum ATT budget. */
+String otaCommitBurst(size_t offset, uint32_t checksum) {
+  if (!otaActive() || offset != transfer.written || offset >= transfer.total)
+    return fail("Posición de actualización incorrecta.");
+  if (!transfer.invalidBurst && transfer.used && transfer.used == transfer.expected &&
+      esp_rom_crc32_le(0, transfer.buffer.get(), transfer.used) == checksum)
+    return commit(true);
+  transfer.expected = transfer.used = 0;
+  transfer.invalidBurst = false;
+  return String("{\"retry\":") + transfer.written + "}";
 }
 
 bool otaFinish() {

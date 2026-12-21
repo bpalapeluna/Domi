@@ -55,14 +55,20 @@
   async function transfer(release) {
     const bar = h('progress', {max:100, value:0, 'aria-label':'Progreso de la actualización'});
     const label = h('p', {}, 'Descargando y verificando…');
-    show('Actualizando a ' + release.version, 'Deja esta página abierta y el clip cerca del teléfono.', bar, label);
-    let wake;
+    const estimate = h('p', {class:'hint', hidden:true});
+    show('Actualizando a ' + release.version, 'Mantén esta página abierta y el clip cerca.', bar, label, estimate);
+    let wake, started;
     try {
       if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen').catch(() => null);
-      await D.installRelease(release, () => download(release), percent => {
-        if (bar.value === percent && percent) return;
+      await D.installRelease(release, () => download(release), (percent, stats) => {
+        const now = performance.now();
+        started ??= now;
         bar.value = percent;
-        label.textContent = percent === 100 ? 'Verificando en el clip…' : 'Enviando al clip · ' + percent + '%';
+        const mode = stats?.fast ? 'Envío rápido' : 'Envío compatible';
+        label.textContent = percent === 100 ? 'Verificando en el clip…' : mode + ' · ' + percent + '%';
+        estimate.hidden = percent === 100 || !stats;
+        if (!estimate.hidden)
+          estimate.textContent = Firmware.transferEstimate(stats.received,release.size,now-started);
       });
     } finally {
       if (wake) await wake.release().catch(err => console.warn('No se pudo liberar la pantalla.', err));

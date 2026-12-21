@@ -1,6 +1,10 @@
 # TODO
 
-[WIP] high: Christmas 2.2.1 prepared locally. All 21 original file hashes match, the application contains all 29 holiday tiles and no base tiles. 27 tests and a simulated Chrome update from 2.2.0 passed. Await owner review, GitHub push and physical verification of snowball timing and the display on the T-Display [AGENTS.md, src/variants/christmas/, test/rocco_christmas*, assets/rocco_christmas/, web/firmware/]
+[] high: Reproduce photo import failure with the deployed image policy in Dia, fix local decoding and verify adjustments, gallery and RGB565 output before owner confirmation [web/draw.js, web/index.html, test/photos.test.cjs]
+
+[WIP] high: Signed 2.2.2 ready after the owner observed 85% at 20 minutes on Chrome for macOS. 36 tests, simulated Chrome transfers and C++ packet replay passed. Pending GitHub publication and physical timing of the next transfer with the 2.2.2 receiver. Record the mode shown by the editor, actual kB/s and elapsed time before user confirmation [web/ble.js, web/updates.js, src/ble.cpp, src/ota.cpp, test/ota*]
+
+[] high: Christmas 2.2.1 prepared. All 21 original file hashes match, the application contains all 29 holiday tiles and no base tiles. 27 tests and a simulated Chrome update from 2.2.0 passed. Await owner review and physical verification of snowball timing and the display on the T-Display [AGENTS.md, src/variants/christmas/, test/rocco_christmas*, assets/rocco_christmas/, web/firmware/]
 
 [] high: Signed 2.2.0 introduced OTA. 23 tests passed, including inactive-slot failure handling. Rehearsed 2.2.1 in an isolated checkout and checked both versions in Chrome with simulated GATT. Verify a real BLE update in both slot directions, interrupted writes, rollback and retained messages, images and Rocco progress before user confirmation [partitions.csv, tools/release.cjs, src/ota*, web/firmware/, web/updates.js, docs/architecture.md]
 

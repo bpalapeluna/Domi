@@ -112,7 +112,7 @@ test('ESP32 receiver keeps the active slot on failed writes, bad images and inte
   const { join } = require('node:path');
   const dir = fs.mkdtempSync(join(require('node:os').tmpdir(), 'domi-ota-test-'));
   try {
-    for (const name of ['Arduino.h','ArduinoJson.h','esp_partition.h','esp_ota_ops.h'])
+    for (const name of ['Arduino.h','ArduinoJson.h','esp_partition.h','esp_ota_ops.h','esp_rom_crc.h'])
       fs.writeFileSync(join(dir, name), '// Provided by test/ota_device.cpp\n');
     const binary = join(dir,'test');
     execFileSync(process.env.CXX || 'c++', ['-std=c++17','-Wall','-Wextra','-Werror',

@@ -30,6 +30,18 @@ const Firmware = (() => {
     if (hex !== m.sha256) throw Error('La descarga está dañada. Vuelve a intentarlo.');
   }
 
-  return { TARGET, MAX_SIZE, number, newer, validate, signedText, verifyImage };
+  /** Use elapsed transfer time including retries, counting each committed byte once. */
+  function transferEstimate(received, total, elapsedMs) {
+    if (received >= total) return '';
+    if (!received || elapsedMs < 1000) return 'Midiendo velocidad…';
+    const rate = received / elapsedMs;
+    const seconds = Math.ceil((total - received) / (1000 * rate));
+    const minutes = Math.floor(seconds/60);
+    const duration = (minutes ? minutes + ' min ' : '') + seconds%60 + ' s';
+    const speed = rate < 0.1 ? Math.round(rate*1000) + ' B/s' : rate.toFixed(1).replace('.',',') + ' kB/s';
+    return speed + (seconds === 1 ? ' · Falta aprox. ' : ' · Faltan aprox. ') + duration;
+  }
+
+  return { TARGET, MAX_SIZE, number, newer, validate, signedText, verifyImage, transferEstimate };
 })();
 if (typeof module !== 'undefined') module.exports = Firmware;

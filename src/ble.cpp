@@ -17,12 +17,12 @@ struct Packet {
 QueueHandle_t inbox;
 NimBLECharacteristic* output;
 String request, reply;
-enum class Mode { Idle, Json, Pixels, Firmware, Failed };
+enum class Mode { Idle, Json, Pixels, Firmware, Burst, Failed };
 Mode mode = Mode::Idle;
 size_t expected;
 uint32_t lastPacket;
 
-/** Backpressure on acknowledged writes keeps the display loop the only flash owner. */
+/** The main loop owns flash. A missed burst fragment invalidates just its block. */
 class Input : public NimBLECharacteristicCallbacks {
   void onWrite(NimBLECharacteristic* ch, NimBLEConnInfo& info) override {
     auto value = ch->getValue();
@@ -31,7 +31,7 @@ class Input : public NimBLECharacteristicCallbacks {
     p.length = value.size();
     p.capacity = std::min<int>(LIMIT, info.getMTU() - 3);
     memcpy(p.bytes, value.data(), p.length);
-    if (p.bytes[0] == 3 || p.bytes[0] == 5 || !p.bytes[0]) {
+    if (p.bytes[0] == 3 || p.bytes[0] == 5 || p.bytes[0] == 8 || !p.bytes[0]) {
       uint8_t busy = 2;
       output->setValue(&busy, 1);
     }
@@ -68,7 +68,17 @@ void page(size_t offset, size_t capacity) {
   output->setValue(data, count + 1);
 }
 
+/** Ask for a 15 ms connection interval while updating. The central can keep its own. */
+void requestThroughput() {
+  auto* server = NimBLEDevice::getServer();
+  if (!server->getConnectedCount()) return;
+  const auto peer = server->getPeerInfo(uint8_t(0));
+  if (peer.getConnInterval() > 12 || peer.getConnLatency())
+    server->updateConnParams(peer.getConnHandle(), 12, 12, 0, 400);
+}
+
 void finish(size_t capacity) {
+  const bool updating = otaActive();
   if (mode == Mode::Json && request.length() == expected) reply = runCommand(request);
   else if (mode == Mode::Pixels) reply = finishImage();
   else if (mode == Mode::Firmware) reply = otaCommitBlock();
@@ -79,6 +89,7 @@ void finish(size_t capacity) {
   mode = Mode::Idle;
   request = String();
   page(0, capacity);
+  if (!updating && otaActive()) requestThroughput();
 }
 
 void append(const uint8_t* data, size_t n) {
@@ -91,17 +102,39 @@ void append(const uint8_t* data, size_t n) {
       !request.concat(reinterpret_cast<const char*>(data), n)) mode = Mode::Failed;
 }
 
-/** A firmware block has a 32-bit little-endian offset and a 16-bit byte count. */
-bool startBlock(const uint8_t* data, size_t n) {
-  if (n != 6 || mode != Mode::Idle) return false;
-  uint32_t offset = 0;
-  memcpy(&offset, data, sizeof(offset));
-  return otaOpenBlock(offset, data[4] + 256u * data[5]);
+/** The ESP32 is little-endian. Packet fields may be unaligned. */
+uint32_t little32(const uint8_t* data) {
+  uint32_t value;
+  memcpy(&value, data, sizeof(value));
+  return value;
+}
+
+void firmwarePacket(const Packet& p) {
+  const uint8_t* b = p.bytes;
+  if (b[0] == 6) {
+    const bool valid = p.length == 7 && mode == Mode::Idle;
+    mode = valid && otaOpenBlock(little32(b+1), b[5]+256u*b[6]) ? Mode::Firmware : Mode::Failed;
+    return;
+  }
+  const bool ready = otaActive() && (mode == Mode::Idle || mode == Mode::Burst);
+  if (b[0] == 7) {
+    mode = ready && p.length > 5 ? Mode::Burst : Mode::Failed;
+    if (mode == Mode::Burst) otaBurst(little32(b+1), b+5, p.length-5);
+    return;
+  }
+  if (!ready || p.length != 9) {
+    mode = Mode::Failed;
+    return finish(p.capacity);
+  }
+  reply = otaCommitBurst(little32(b+1), little32(b+5));
+  mode = Mode::Idle;
+  page(0,p.capacity);
 }
 
 void handle(const Packet& p) {
   const uint8_t* b = p.bytes;
   size_t n = p.length - 1;
+  if (b[0] >= 6 && b[0] <= 8) return firmwarePacket(p);
   switch (b[0]) {
     case 0: output->setValue(&p.capacity, 1); break;
     case 1:
@@ -111,7 +144,6 @@ void handle(const Packet& p) {
       mode = expected && expected <= MAX_JSON && request.reserve(expected) ? Mode::Json : Mode::Failed;
       break;
     case 4: mode = otaActive() ? Mode::Failed : Mode::Pixels; break;
-    case 6: mode = startBlock(b + 1, n) ? Mode::Firmware : Mode::Failed; break;
     case 2: append(b + 1, n); break;
     case 3: finish(p.capacity); break;
     case 5: page(n == 2 ? b[1] + 256u * b[2] : 65535, p.capacity); break;
@@ -132,7 +164,8 @@ bool bleAdvertise() {
     server->advertiseOnDisconnect(false);
     auto service = server->createService(SERVICE);
     output = service->createCharacteristic(TX_UUID, NIMBLE_PROPERTY::READ, LIMIT);
-    service->createCharacteristic(RX_UUID, NIMBLE_PROPERTY::WRITE, LIMIT)->setCallbacks(&input);
+    service->createCharacteristic(RX_UUID, NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_NR, LIMIT)
+      ->setCallbacks(&input);
     server->start();
     auto advertising = NimBLEDevice::getAdvertising();
     advertising->addServiceUUID(SERVICE);

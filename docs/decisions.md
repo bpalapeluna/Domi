@@ -1,5 +1,10 @@
 # Decisions
 
+## 2026-12-21 — Reduce BLE round trips during updates
+- Chrome on macOS took about 20 minutes to reach 85% for the owner. The previous uploader latched the first ATT budget and awaited a response per packet. Only two of 261 aligned blocks matched across 2.2.0 and 2.2.1, so skipping identical blocks at fixed offsets would have saved little.
+- Recheck the payload budget before the transfer. Use bounded writes without response only if the platform, GATT characteristic and authenticated update session support them. Serialize browser operations, keep acknowledged checkpoints and commit each block only after offset, length and CRC checks. Retry only an uncommitted block, reduce burst size and fall back to the existing path. Keep signature, final image readback and rollback checks unchanged.
+- The currently running receiver determines capability. Old clips need one compatible transfer or USB installation before they can receive bursts. Measure actual confirmed bytes and elapsed time in the editor. Simulated operation counts do not predict the radio's throughput.
+
 ## 2026-12-21 — Isolate Rocco editions
 - The owner requires every variant to preserve all of the original Rocco files. Keep the base model, controls, palette, frames and artwork exporters intact. Use a separate renderer selected by the PlatformIO source filter. Editing the original renderer or rewriting generated sprites could mix seasons and break the baseline.
 - The owner distributes editions as firmware releases. Precompose each holiday tile on the development machine, crop transparent row margins and compile exactly one sprite bank. Exclude all other renderers and banks. A date switch would retain extra assets in flash and require a reliable clock.

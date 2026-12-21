@@ -14,7 +14,9 @@ flowchart LR
   Browser <-->|Web Bluetooth| BLE[NimBLE GATT]
   BLE --> Queue[bounded packet queue]
   Queue --> Loop[main loop commands]
-  Loop -->|Authorized update| Inactive[(Inactive OTA slot)]
+  Loop -->|Authorized update| Block[4 KiB staging buffer]
+  Block -->|Burst offset or CRC mismatch| Browser
+  Block -->|Complete block| Inactive[(Inactive OTA slot)]
   Inactive -->|Image and digest valid| Trial[Trial boot]
   Trial -->|Startup passes| Accept[Confirm new version]
   Trial -->|Failure| Fallback[Roll back]
@@ -56,6 +58,8 @@ flowchart LR
 On connection the editor fetches `firmware/latest.json` without browser caching. It checks again every five minutes while visible, connected and without an active notice. A manual check in Settings reopens a dismissed offer. A connected device lacking OTA support gets USB instructions. No background push notification is sent when the page is closed.
 
 After confirmation the editor downloads `firmware/firmware.bin?v=<sha256>`, verifies the ESP32 header, size and SHA-256, and serializes the transfer with other GATT operations. Keep the tab open and the clip powered. A disconnect or 30 seconds of inactivity aborts an unfinished write. Reconnect to restart from byte zero or confirm the installed version after reboot. A transfer acknowledgment alone does not confirm a successful boot.
+
+The running receiver determines transfer speed. Versions 2.2.0 and 2.2.1 use acknowledged writes to install 2.2.2. A USB upload can also install the new receiver. Subsequent transfers support bursts when the browser and characteristic support [writes without response](https://developer.mozilla.org/en-US/docs/Web/API/BluetoothRemoteGATTCharacteristic/writeValueWithoutResponse). The editor shows the active mode and estimates speed and time remaining from committed bytes and elapsed transfer time, including retries. A radio connection can be slower than the transport simulation.
 
 ### Rocco edition selection
 
@@ -113,7 +117,7 @@ Empty text is valid. Status polling does not reset the sleep timer. Saves write 
 
 The 4 MiB flash layout in `partitions.csv` splits the former 2,752 KiB app range into app0 (0x10000, 1,344 KiB) and app1 (0x160000, 1,408 KiB). Updates must fit the smaller 1,376,256-byte slot in both directions. The offsets of NVS (pet progress), otadata, `images` (raw subtype 0x40 at 0x2C0000, 15 × 64 KiB), `spiffs` (LittleFS at 0x3B0000, 256 KiB) and coredump are unchanged.
 
-The Christmas 2.2.1 build reports 47,560 bytes of static RAM (14.5%) and 1,046,223 bytes of program sections (76.0% of app0) in PlatformIO. The signed release contains a 1,066,352-byte application, up 3,824 bytes from 2.2.0. The editor is served separately. Local playback still needs fonts, text layout, effects and the pet renderer. The 3×3 fire cells need an 80×45 heat buffer.
+The Christmas 2.2.2 build reports 47,560 bytes of static RAM (14.5%) and 1,047,387 bytes of program sections (76.1% of app0) in PlatformIO. The signed release contains a 1,067,712-byte application, up 1,360 bytes from 2.2.1. The editor is served separately. Local playback still needs fonts, text layout, effects and the pet renderer. The 3×3 fire cells need an 80×45 heat buffer.
 
 The three compact font arrays total 17,485 bytes. Rocco and the message table share the pixel font. Check `firmware.map` with `python -m esp_idf_size --files` in the PlatformIO environment, excluding uninitialized BSS from flash totals.
 
@@ -172,9 +176,9 @@ response of `config` returns the normalized config).
 
 ## BLE API
 
-UUIDs use `fc6d000N-1480-47bc-a9ad-be69c301bc62` with N=1 service, 2 acknowledged write, 3 read. Serialize transactions. All 16-bit lengths and offsets are little-endian.
+UUIDs use `fc6d000N-1480-47bc-a9ad-be69c301bc62` with N=1 service, 2 write (with response by default, without response for negotiated bursts), 3 read. Serialize transactions. All integer fields in binary headers are little-endian.
 
-- Write byte 0 then read the packet budget (ATT MTU minus 3, capped at 180). A single byte 2 means busy, retry the read.
+- Write byte 0 then read the packet budget (ATT MTU minus 3, capped at 180). Recheck a submaximum budget before OTA in case negotiation finished after the first exchange. A single byte 2 means busy, retry the read.
 - Write 1 + uint16 byte length for UTF-8 JSON (max 20 KiB), or 4 for binary pixels after a successful image command. Write one or more packets prefixed by 2, then write 3 to finish.
 - Read response pages. Byte 0 is a flag (0 final, 1 more, 2 busy), remaining bytes are JSON. Write 5 + uint16 cumulative payload offset for each next page. Decode when complete. Errors carry `{ok:false,error}`. An idle transfer expires after 30 seconds.
 - JSON envelope is `{op,body}`. State and status need no body.
@@ -188,7 +192,7 @@ UUIDs use `fc6d000N-1480-47bc-a9ad-be69c301bc62` with N=1 service, 2 acknowledge
 | time | epoch seconds and tz offset minutes | ok |
 | action | cmd = next, prev, goto (with i), sleep or reboot | ok, navigation enters Messages |
 | image | name, w, h | ok, then stream exactly 2 × w × h bytes of big-endian RGB565 |
-| otaBegin | full signed manifest | ok after metadata verification and inactive slot preparation |
+| otaBegin | full signed manifest | ok after metadata verification and inactive slot preparation, optional fast=1 for burst support |
 | otaAbort | — | ok, discard transfer state and keep the current boot selection |
 | otaEnd | — | ok, reboot=true after all bytes and image checks pass |
 
@@ -203,7 +207,10 @@ transliterates accents (á→a, ñ→n, ¿¡ dropped) for those.
 ### Update protocol
 
 - Manifest fields are `target` (`domi-t-display-v1`), `version`, `size` in bytes, lowercase hex `sha256`, `notes` and lowercase hex `signature`. Sign the first five values in order as UTF-8 joined by LF using ECDSA P-256 with SHA-256 and a 64-byte IEEE P1363 signature. The clip requires a strictly higher numeric version, a matching target and a valid signature before opening the inactive slot.
-- Write 6 + uint32 absolute offset + uint16 block length, both little-endian. Send the bytes with prefix 2 and finish with 3. Every block is 4,096 bytes except the last. Require `{ok:true,received:<next offset>}` before continuing. Reject gaps, duplicates, partial blocks or overflow. Other editor operations are blocked during transfer.
+- Both paths use contiguous 4,096-byte blocks except for the final short block. Other editor operations are blocked during transfer. On OTA start the ESP32 can request a 15 ms connection interval with zero latency via [NimBLE](https://h2zero.github.io/NimBLE-Arduino/class_nim_b_l_e_server.html). The central decides whether to accept it. The display redraw interval increases to 150 ms during OTA so the main loop spends more time draining the packet queue.
+- Compatible path: write 6 + uint32 absolute offset + uint16 block length. Send the bytes with prefix 2 and finish with 3. Require `{ok:true,received:<next offset>}` before continuing.
+- Burst path: require `fast:1` and the characteristic's write-without-response capability. Each data packet carries 7 + uint32 absolute offset + payload. Await each local Web Bluetooth call. After up to 24 unacknowledged writes require a write with response. End each block with acknowledged opcode 8 + uint32 block start + uint32 CRC-32/ISO-HDLC. The ESP32 checks consecutive offsets, length and CRC before writing. Read `{end:<next offset>}` after the flash write.
+- A missing fragment or CRC mismatch discards only the current staged bytes. An explicit `{retry:<block start>}` allows retransmission with a smaller window (12, then 6, then the compatible path). A browser write rejection also requires the checkpoint before falling back. Unexpected offsets, flash errors and missing confirmations abort. The CRC controls retries only. Image authentication and final readback still apply.
 - The main loop validates the application with `esp_ota_end`, reads the written bytes back into the same 4 KiB buffer, checks the signed digest and only then selects the new boot partition. It saves Rocco before restart. The [ESP-IDF rollback path](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/system/ota.html) defers confirmation until configuration, display and image storage initialization pass. Trial boots disable automatic LittleFS formatting and replacement of unreadable settings.
 
 ## Buttons
