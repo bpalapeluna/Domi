@@ -14,7 +14,7 @@
   const fillAll = (c) => { push(); ctx.fillStyle = c; ctx.fillRect(0, 0, W, H); };
 
   function initCanvas() {
-    stack = []; ph = null; undoBtn.disabled = true; renderPhotoBox();
+    stack = []; undoBtn.disabled = true; finishPhoto();
     cv.width = W; cv.height = H;
     ctx = cv.getContext('2d', { willReadFrequently: true });
     ctx.imageSmoothingEnabled = false;
@@ -102,12 +102,45 @@
     for (let i = 0; i < d.length; i += 4) for (let c = 0; c < 3; c++) d[i + c] = f * (d[i + c] - 128) + 128 + br * 1.5;
     ctx.putImageData(im, 0, 0);
   }
-  function loadPhoto(file) {
+  let photoRequest = 0;
+  function finishPhoto() {
+    photoRequest++;
+    ph?.img.close?.();
+    ph = null;
+    renderPhotoBox();
+  }
+
+  /** Some formats (such as SVG) need the image element. The host allows data: but blocks blob:. */
+  function readPhotoAsDataURL(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader(), img = new Image();
+      reader.onerror = () => reject(Error('No se pudo leer el archivo. Vuelve a seleccionarlo.'));
+      reader.onload = () => { img.src = reader.result; };
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(Error('No se pudo abrir la imagen. Prueba con JPG, PNG o WebP.'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  /** Decode the file locally, keeping the canvas and undo history intact until it is ready. */
+  async function loadPhoto(file) {
     if (!file) return;
-    const img = new Image(), url = URL.createObjectURL(file);
-    img.onload = () => { URL.revokeObjectURL(url); push(); ph = { img, rot: 0, cover: false, br: 0, ct: 0 }; drawPhoto(); renderPhotoBox(); };
-    img.onerror = () => { URL.revokeObjectURL(url); D.toast('No se pudo leer esa imagen', 'err'); };
-    img.src = url;
+    const request = ++photoRequest;
+    let img;
+    try {
+      img = typeof createImageBitmap === 'function'
+        ? await createImageBitmap(file).catch(() => readPhotoAsDataURL(file))
+        : await readPhotoAsDataURL(file);
+    } catch (error) {
+      if (request === photoRequest) D.toast(error.message, 'err');
+      return;
+    }
+    if (request !== photoRequest) return img.close?.();
+    push();
+    ph?.img.close?.();
+    ph = { img, rot: 0, cover: false, br: 0, ct: 0 };
+    drawPhoto();
+    renderPhotoBox();
   }
   function renderPhotoBox() {
     if (!ph) return photoBox.replaceChildren();
@@ -119,7 +152,7 @@
       slide('Brillo', 'br'), slide('Contraste', 'ct'),
       h('div', { class: 'row' },
         h('button', { class: 'btn ghost', onclick: () => { ph.rot = (ph.rot + 1) % 4; drawPhoto(); } }, '↻ Girar'),
-        h('button', { class: 'btn', onclick: () => { ph = null; renderPhotoBox(); } }, '✔️ Listo'))));
+        h('button', { class: 'btn', onclick: finishPhoto }, '✔️ Listo'))));
   }
 
   // ---- upload / gallery ----

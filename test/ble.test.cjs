@@ -52,5 +52,5 @@ test('the static site and firmware agree on BLE identifiers and assets', () => {
     assert.ok(firmware.includes('fc6d000' + n + '-1480-47bc-a9ad-be69c301bc62'));
   assert.doesNotMatch(fs.readFileSync('platformio.ini', 'utf8'), /embed_txtfiles|web\//);
   for (const [, name] of fs.readFileSync('web/index.html', 'utf8').matchAll(/src="([^"]+)"/g))
-    assert.ok(fs.existsSync('web/' + name));
+    assert.ok(fs.existsSync('web/' + name.split('?')[0]));
 });

@@ -1,6 +1,6 @@
 # TODO
 
-[] high: Reproduce photo import failure with the deployed image policy in Dia, fix local decoding and verify adjustments, gallery and RGB565 output before owner confirmation [web/draw.js, web/index.html, test/photos.test.cjs]
+[] high: Photo import now works under the deployed image policy in Chrome with native and fallback decoding. Await owner confirmation in Dia on macOS after reloading the editor [web/draw.js, web/index.html, test/photos.test.cjs]
 
 [WIP] high: Signed 2.2.2 ready after the owner observed 85% at 20 minutes on Chrome for macOS. 36 tests, simulated Chrome transfers and C++ packet replay passed. Pending GitHub publication and physical timing of the next transfer with the 2.2.2 receiver. Record the mode shown by the editor, actual kB/s and elapsed time before user confirmation [web/ble.js, web/updates.js, src/ble.cpp, src/ota.cpp, test/ota*]
 
