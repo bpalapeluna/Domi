@@ -120,7 +120,7 @@ bool configFromJson(JsonVariantConst v, AppConfig& c, String& err) {
   JsonObjectConst o = v.as<JsonObjectConst>();
   AppConfig d;
   c.brightness = 255;  // always max; field kept for backward compatibility
-  c.rotation = intIn(o, "rotation", 0, 3, d.rotation);
+  c.rotation = landscape::normalize(o["rotation"] | int(d.rotation));
   c.cycle = boolIn(o, "cycle", d.cycle);
   c.randomOrder = strIn(o, "order", 8, "seq") == "random";
   c.sleepMin = intIn(o, "sleepMin", 0, 1440, d.sleepMin);
@@ -139,7 +139,7 @@ bool configFromJson(JsonVariantConst v, AppConfig& c, String& err) {
 void configToJson(const AppConfig& c, JsonObject o) {
   o["v"] = 1;
   o["brightness"] = c.brightness;
-  o["rotation"] = c.rotation;
+  o["rotation"] = landscape::normalize(c.rotation);
   o["cycle"] = c.cycle;
   o["order"] = c.randomOrder ? "random" : "seq";
   o["sleepMin"] = c.sleepMin;

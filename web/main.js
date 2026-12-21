@@ -70,7 +70,7 @@
     box.replaceChildren(h('div', { class: 'hd' }, h('h2', {}, 'Tus mensajes'), h('span', { class: 'count' }, `${n}/${MAX}`)),
       ...c.messages.map((m, i) => card(m, i, n)),
       h('button', { class: 'btn big', disabled: n >= MAX, onclick: () => D.editor.open(n) }, '➕ Nuevo mensaje'),
-      n >= MAX ? h('p', { class: 'hint' }, 'Llegaste al máximo de 20 mensajes.') : null);
+      n >= MAX ? h('p', { class: 'hint' }, 'Llegaste al máximo de 20 mensajes.') : '');
   }
 
   // ---- ideas ----

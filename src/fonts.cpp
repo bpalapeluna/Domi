@@ -1,12 +1,11 @@
 #include "fonts.h"
+#include "domi_fonts.h"
 
-
-// Built-in LovyanGFX fonts. Only the IPA/efont U8g2 families contain Latin-1 glyphs
-// (verified by parsing the font tables); every GFXfont/Font0-8 is ASCII only.
+// Keep the existing playlist IDs for the compact Latin-1 fonts.
 const FontDef FONTS[] = {
-    {"ipa_sans", "Sans (acentos)", true, &lgfx::fonts::lgfxJapanGothicP_32},
-    {"ipa_serif", "Serif (acentos)", true, &lgfx::fonts::lgfxJapanMinchoP_32},
-    {"efont", "Pixel (acentos)", true, &lgfx::fonts::efontJA_16_b},
+    {"ipa_sans", "Sans (acentos)", true, &domi_fonts::sans},
+    {"ipa_serif", "Serif (acentos)", true, &domi_fonts::serif},
+    {"efont", "Pixel (acentos)", true, &domi_fonts::pixel},
     {"sans", "Sans", false, &lgfx::fonts::FreeSans12pt7b},
     {"sans_b", "Sans negrita", false, &lgfx::fonts::FreeSansBold12pt7b},
     {"sans_i", "Sans cursiva", false, &lgfx::fonts::FreeSansOblique12pt7b},

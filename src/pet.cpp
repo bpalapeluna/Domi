@@ -74,16 +74,16 @@ void petShowMessages() {
   playerConfigChanged();  // restart the paused message at its beginning
 }
 
-bool petTap(bool right) {
+bool petTap(bool confirm) {
   tick(millis());
-  if (!active && !right) return false;
+  if (!active && !confirm) return false;
   if (!active) {
     active = true;
     selected = game.resting ? Action::Rest : Action::Feed;
     petSave();
     return true;
   }
-  if (!right) {
+  if (!confirm) {
     selected = Action((unsigned(selected) + 1) % unsigned(Action::Count));
     return true;
   }

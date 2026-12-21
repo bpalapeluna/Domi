@@ -4,8 +4,10 @@
 
 /** Initializes the panel, backlight and sprite. */
 bool displayInit(uint8_t rotation, uint8_t brightness);
-/** Changes rotation and recreates the sprite for the new size. */
-bool displaySetRotation(uint8_t rotation);
+/** Flip the landscape panel without reallocating the drawing sprite. */
+void displaySetRotation(uint8_t rotation);
+/** The panel orientation, independent of the unrotated drawing sprite. */
+uint8_t displayRotation();
 void displaySetBrightness(uint8_t brightness);
 LGFX_Sprite& displayCanvas();
 /** Pushes the sprite to the panel. */

@@ -1,5 +1,15 @@
 # Decisions
 
+## 2026-12-20 — Signed updates from the existing static deployment
+- The owner publishes the web directory through a GitHub push. Generate a signed manifest and application image locally in that directory. Keep the private key outside the checkout, pin the public key on the clip and retain the static HTTPS deployment. No upload service, hosted signing key or second radio is needed.
+- Split the old app range into two aligned OTA slots. Keep all data offsets and cap both directions at the smaller slot. Install the new partition table and receiver over USB once. Write only the inactive slot, verify its digest and application image before boot selection, then defer rollback confirmation until startup checks pass.
+- Reuse acknowledged BLE writes. Frame firmware in bounded blocks with absolute offsets and require acknowledgments between blocks. The main loop owns the OTA handle. Avoid queuing editor commands inside an update and verify the installed version on reconnect.
+- The distributed binary now includes the compact font subsets. Publish their editable header and original notices alongside it. The build still generates its own header from LovyanGFX. This supersedes the earlier exclusion of generated font files from Git for the public release directory.
+
+## 2026-12-20 — Landscape output and compact fonts
+- The clip is always worn horizontally. Keep rotations 1 and 3 for the two horizontal directions, normalize all other inputs to 1, and reuse the 240×135 frame buffer across flips. Resolve old settings at the JSON boundary so boot, wake, BLE and restored backups agree. Preserve image slots and keep photo editing independent of panel rotation.
+- Three large LovyanGFX fonts occupy 1,271,705 bytes. Dropping styles would change saved playlists. Generate Latin-1 subsets from the pinned library during the build, keep the existing font IDs and use the same compact pixel font for Rocco and messages. Omit the other scripts and warn about unsupported text in the editor. Keep generated data out of Git and leave the library untouched.
+
 ## 2026-12-11 — Wi-Fi AP + captive portal for phone control
 - Options: BLE + Web Bluetooth, BLE + native app, Wi-Fi AP + web UI.
 - Chosen: Wi-Fi AP. Works on iOS (no Web Bluetooth in Safari) and Android, no app install. Cost: higher power draw → AP auto-off timeout + button to re-enable.

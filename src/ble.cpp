@@ -1,6 +1,7 @@
 #include "ble.h"
 #include "ble_commands.h"
 #include "power.h"
+#include "ota.h"
 #include <NimBLEDevice.h>
 
 namespace {
@@ -16,7 +17,7 @@ struct Packet {
 QueueHandle_t inbox;
 NimBLECharacteristic* output;
 String request, reply;
-enum class Mode { Idle, Json, Pixels, Failed };
+enum class Mode { Idle, Json, Pixels, Firmware, Failed };
 Mode mode = Mode::Idle;
 size_t expected;
 uint32_t lastPacket;
@@ -49,6 +50,7 @@ void resetSession() {
   request = String();
   reply = String();
   mode = Mode::Idle;
+  otaCancel();
   cancelUpload();
   uint8_t empty = 2;
   output->setValue(&empty, 1);
@@ -69,10 +71,32 @@ void page(size_t offset, size_t capacity) {
 void finish(size_t capacity) {
   if (mode == Mode::Json && request.length() == expected) reply = runCommand(request);
   else if (mode == Mode::Pixels) reply = finishImage();
-  else reply = R"({"ok":false,"error":"Transferencia incompleta"})";
+  else if (mode == Mode::Firmware) reply = otaCommitBlock();
+  else {
+    otaCancel();
+    reply = R"({"ok":false,"error":"Transferencia incompleta"})";
+  }
   mode = Mode::Idle;
   request = String();
   page(0, capacity);
+}
+
+void append(const uint8_t* data, size_t n) {
+  if (mode == Mode::Pixels) return appendPixels(data, n);
+  if (mode == Mode::Firmware) {
+    if (!otaAppend(data, n)) mode = Mode::Failed;
+    return;
+  }
+  if (mode != Mode::Json || request.length() + n > expected ||
+      !request.concat(reinterpret_cast<const char*>(data), n)) mode = Mode::Failed;
+}
+
+/** A firmware block has a 32-bit little-endian offset and a 16-bit byte count. */
+bool startBlock(const uint8_t* data, size_t n) {
+  if (n != 6 || mode != Mode::Idle) return false;
+  uint32_t offset = 0;
+  memcpy(&offset, data, sizeof(offset));
+  return otaOpenBlock(offset, data[4] + 256u * data[5]);
 }
 
 void handle(const Packet& p) {
@@ -86,12 +110,9 @@ void handle(const Packet& p) {
       expected = n == 2 ? b[1] + 256u * b[2] : 0;
       mode = expected && expected <= MAX_JSON && request.reserve(expected) ? Mode::Json : Mode::Failed;
       break;
-    case 4: mode = Mode::Pixels; break;
-    case 2:
-      if (mode == Mode::Pixels) appendPixels(b + 1, n);
-      else if (mode != Mode::Json || request.length() + n > expected ||
-               !request.concat((const char*)b + 1, n)) mode = Mode::Failed;
-      break;
+    case 4: mode = otaActive() ? Mode::Failed : Mode::Pixels; break;
+    case 6: mode = startBlock(b + 1, n) ? Mode::Firmware : Mode::Failed; break;
+    case 2: append(b + 1, n); break;
     case 3: finish(p.capacity); break;
     case 5: page(n == 2 ? b[1] + 256u * b[2] : 65535, p.capacity); break;
     default: resetSession();
@@ -132,11 +153,12 @@ void bleLoop() {
     if (packet.bytes[0] == 2 && mode == Mode::Pixels) powerTouch();
     handle(packet);
   }
-  if (millis() - lastPacket > 30000 && (mode != Mode::Idle || reply.length())) resetSession();
+  if (millis() - lastPacket > 30000 && (mode != Mode::Idle || reply.length() || otaActive())) resetSession();
   checkPowerAction();
 }
 
 void bleStop() {
+  otaCancel();
   cancelUpload();
   if (output && !NimBLEDevice::deinit(true)) Serial.println("[ble] shutdown failed");
 }

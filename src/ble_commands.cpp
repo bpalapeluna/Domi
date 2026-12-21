@@ -7,10 +7,10 @@
 #include "player.h"
 #include "pet.h"
 #include "tokens.h"
+#include "ota.h"
+#include "release.h"
 
 #include <LittleFS.h>
-
-#define FW_VERSION "2.1.0"
 
 void addImageList(JsonDocument& doc) {
   JsonArray arr = doc["images"].to<JsonArray>();
@@ -18,7 +18,8 @@ void addImageList(JsonDocument& doc) {
 }
 
 static void fillStatus(JsonObject st) {
-  st["version"] = FW_VERSION;
+  st["version"] = release::VERSION;
+  st["ota"] = 1;
   st["batV"] = serialized(String(powerBatteryVolts(), 2));
   st["batPct"] = powerBatteryPct();
   st["usb"] = powerUsb();
@@ -111,7 +112,7 @@ String save(JsonDocument& doc) {
   if (!configSave(next)) return error("No se pudo guardar la configuración.");
   bool rotate = next.rotation != config().rotation;
   config() = std::move(next);
-  if (rotate && !displaySetRotation(config().rotation)) doc["warning"] = "Reinicia el clip para aplicar la orientación.";
+  if (rotate) displaySetRotation(config().rotation);
   playerConfigChanged();
   staged.clear();
   if (!prune(imageList())) doc["warning"] = "Quedaron imágenes sin usar en el clip.";
@@ -133,6 +134,19 @@ String action(JsonVariantConst body) {
     actionAt = millis() + 1000;
   } else return error("Acción desconocida.");
   return OK;
+}
+
+String updateCommand(const String& op, JsonVariantConst body) {
+  if (op == "otaAbort") {
+    otaCancel();
+    return OK;
+  }
+  if (op == "otaBegin" && !actionAt && upload.slot < 0 && staged.empty()) return otaBegin(body);
+  if (op != "otaEnd") return error("Hay otra operación en curso. Vuelve a conectar el clip.");
+  if (!otaFinish()) return error("La actualización está incompleta o dañada.");
+  reboot = true;
+  actionAt = millis() + 1800;
+  return R"({"ok":true,"reboot":true})";
 }
 } // namespace
 
@@ -176,6 +190,8 @@ String runCommand(String& json) {
   String op = doc["op"] | "";
   if (op != "status") powerTouch();
   JsonVariantConst body = doc["body"];
+  if (op.startsWith("ota")) return updateCommand(op, body);
+  if (otaActive() || actionAt) return error("El clip está ocupado.");
   if (op == "image") return prepareImage(body);
   if (op == "config") return save(doc);
   if (op == "action") return action(body);

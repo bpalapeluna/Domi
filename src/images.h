@@ -5,9 +5,10 @@
 #include <Arduino.h>
 #include <vector>
 #include "display.h"
+#include "landscape.h"
 
-constexpr uint16_t IMG_MAX_DIM = 240;
-constexpr size_t IMG_MAX_PIXELS = 240 * 135;  // display area; w*h above this is rejected
+constexpr uint16_t IMG_MAX_DIM = landscape::WIDTH;
+constexpr size_t IMG_MAX_PIXELS = landscape::WIDTH * landscape::HEIGHT;
 constexpr size_t IMG_SLOTS = 15;
 constexpr size_t IMG_SLOT_SIZE = 0x10000;     // 64 KB = one MMU page
 constexpr size_t IMG_HEADER_SIZE = 32;
@@ -28,8 +29,8 @@ std::vector<String> imageList();
 void imageCacheLoad(const String& name);
 /** Unmaps the cache so the next load re-maps the slot. */
 void imageCacheInvalidate();
-/** Draws the mapped image (no-op if none) with its top-left at x,y. */
-void imageDraw(LGFX_Sprite& g, int x, int y);
+/** Center mapped pixels and fit older tall images inside the landscape canvas. */
+void imageDraw(LGFX_Sprite& g);
 /** Mapped image info, or nullptr. */
 const CachedImage* imageCached();
 

@@ -8,6 +8,7 @@
 #include "power.h"
 #include "renderer.h"
 #include "ble.h"
+#include "ota.h"
 
 constexpr uint32_t FRAME_MS = 28;  // ~35 fps target
 
@@ -15,12 +16,14 @@ void setup() {
   Serial.begin(115200);
   Serial.println("\n[domi] boot");
   powerInit();
-  configInit();
+  const bool configReady = configInit(!otaPendingBoot());
   powerWakeCheck();  // before BLE: accidental button wakes go straight back to sleep
-  if (!displayInit(config().rotation, 255)) Serial.println("[domi] display init failed");
-  imagesInit();
+  const bool displayReady = displayInit(config().rotation, 255);
+  if (!displayReady) Serial.println("[domi] display init failed");
+  const bool imagesReady = imagesInit();
   playerInit();
   petInit();
+  otaCheckBoot(configReady && displayReady && imagesReady);
   Serial.printf("[domi] heap free=%u largest=%u\n", (unsigned)ESP.getFreeHeap(),
                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
 }

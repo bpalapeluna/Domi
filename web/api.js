@@ -6,6 +6,8 @@ const D = { state: { config: null, status: {}, fonts: [], online: false }, ev: {
   D.on = (e, f) => (D.ev[e] ||= []).push(f);
   D.emit = (e) => (D.ev[e] || []).forEach((f) => f());
   D.clone = (o) => JSON.parse(JSON.stringify(o));
+  /** Older devices and backups may supply an unsupported display rotation. */
+  D.landscapeConfig = (cfg) => ({ ...cfg, rotation: cfg.rotation === 3 ? 3 : 1 });
   D.bytes = (s) => new TextEncoder().encode(s).length;
   D.stripEmoji = (s) => s.replace(/[\p{Extended_Pictographic}️‍⃣]/gu, '').replace(/ {2,}/g, ' ').trim();
   D.debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
@@ -64,6 +66,7 @@ const D = { state: { config: null, status: {}, fonts: [], online: false }, ev: {
     D.$('#editor').hidden = true;
     document.body.classList.remove('noscroll');
     clip = null;
+    D.emit('offline');
   }
 
   function report(error, quiet = false) {
@@ -73,9 +76,24 @@ const D = { state: { config: null, status: {}, fonts: [], online: false }, ev: {
 
   D.api = async (op, body, opts = {}) => {
     try {
+      if (D.updating) throw Error('Espera a que termine la actualización.');
       if (!clip) throw Error('Conecta el clip primero.');
       return await clip.command(op, body);
     } catch (error) { report(error, opts.quiet); return null; }
+  };
+
+  /** Keep an install tied to the same BLE session through download and transfer. */
+  D.installRelease = async (release, download, progress) => {
+    if (!clip || D.saving || D.updating) throw Error('Espera a que el clip esté disponible.');
+    const session = clip;
+    D.updating = true;
+    try {
+      const bytes = await download();
+      if (session !== clip) throw Error('Vuelve a conectar el clip para actualizarlo.');
+      return await session.install(release, bytes, progress);
+    } finally {
+      D.updating = false;
+    }
   };
 
   /** Stage each missing photo once. The clip prunes unused slots after committing JSON. */
@@ -94,11 +112,11 @@ const D = { state: { config: null, status: {}, fonts: [], online: false }, ev: {
   }
 
   D.saveConfig = async (cfg = state.config) => {
-    if (D.saving || !clip) return false;
+    if (D.saving || D.updating || !clip) return false;
     D.saving = true;
     const session = clip;
     try {
-      const next = D.clone(cfg);
+      const next = D.landscapeConfig(D.clone(cfg));
       if (!next.messages.length || next.messages.length > 20) throw Error('Debe haber entre 1 y 20 mensajes.');
       const names = ClipBLE.neededImages(next.messages);
       if (new Set([...state.status.images, ...names]).size > 15)
@@ -109,10 +127,8 @@ const D = { state: { config: null, status: {}, fonts: [], online: false }, ev: {
       document.body.classList.add('sending');
       await transfer(session, names);
       const result = await session.command('config', next);
-      state.config = result.config;
+      state.config = D.landscapeConfig(result.config);
       state.status.images = result.images;
-      state.status.w = result.w || state.status.w;
-      state.status.h = result.h || state.status.h;
       if (result.warning) D.toast(result.warning, 'err');
       D.emit('state');
       return true;
@@ -125,7 +141,7 @@ const D = { state: { config: null, status: {}, fonts: [], online: false }, ev: {
   };
 
   D.load = async () => {
-    if (!state.online || refreshing || D.saving || document.hidden) return;
+    if (!state.online || refreshing || D.saving || D.updating || document.hidden) return;
     refreshing = true;
     const result = await D.api('status', undefined, { quiet: true });
     refreshing = false;
@@ -142,12 +158,13 @@ const D = { state: { config: null, status: {}, fonts: [], online: false }, ev: {
       const result = await clip.command('state');
       if (!result.config?.messages?.length || !result.status?.images || !result.fonts?.length)
         throw Error('El clip envió una configuración inválida.');
-      Object.assign(state, { config: result.config, status: result.status, fonts: result.fonts });
+      Object.assign(state, { config: D.landscapeConfig(result.config), status: result.status, fonts: result.fonts });
       const tz = -new Date().getTimezoneOffset();
       state.config.tz = tz;
       await clip.command('time', { epoch: Math.floor(Date.now() / 1000), tz });
       connected(true);
       D.emit('state');
+      D.emit('online');
     } catch (error) {
       clip?.close();
       connected(false);

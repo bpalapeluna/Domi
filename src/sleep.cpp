@@ -1,4 +1,4 @@
-// True power-off: radios, panel, backlight and battery divider off; ext1 wake on the right button.
+// True power-off: radios, panel, backlight and battery divider off, ext1 wake on confirm.
 #include "power.h"
 #include "pet.h"
 #include "config.h"
@@ -30,11 +30,11 @@ static void holdLow(gpio_num_t p) {
   logIf(rtc_gpio_hold_en(p), "rtc hold_en");
 }
 
-/** Waits (bounded) for the right button to be released, else ext1 ALL_LOW would wake immediately. */
+/** Wait for confirm release so ext1 ALL_LOW does not wake immediately. */
 static void waitRelease() {
   uint32_t t0 = millis();
-  while (digitalRead(PIN_BTN_RIGHT) == LOW && millis() - t0 < RELEASE_WAIT_MS) delay(10);
-  if (digitalRead(PIN_BTN_RIGHT) == LOW) Serial.println("[power] button still held, sleeping anyway");
+  while (digitalRead(PIN_BTN_CONFIRM) == LOW && millis() - t0 < RELEASE_WAIT_MS) delay(10);
+  if (digitalRead(PIN_BTN_CONFIRM) == LOW) Serial.println("[power] button still held, sleeping anyway");
   delay(50);  // debounce the release
 }
 
@@ -46,7 +46,7 @@ void powerSleep() {
   for (gpio_num_t p : HELD_LOW) holdLow(p);
   for (gpio_num_t p : ISOLATED) logIf(rtc_gpio_isolate(p), "rtc_gpio_isolate");
   waitRelease();
-  logIf(esp_sleep_enable_ext1_wakeup(1ULL << PIN_BTN_RIGHT, ESP_EXT1_WAKEUP_ALL_LOW), "ext1 wakeup");
+  logIf(esp_sleep_enable_ext1_wakeup(1ULL << PIN_BTN_CONFIRM, ESP_EXT1_WAKEUP_ALL_LOW), "ext1 wakeup");
   // ext1 needs no RTC peripherals; GPIO35 relies on the board's external pull-up.
   logIf(esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_OFF), "pd RTC_PERIPH");
   logIf(esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_SLOW_MEM, ESP_PD_OPTION_OFF), "pd RTC_SLOW_MEM");
@@ -61,7 +61,7 @@ void powerWakeCheck() {
   bool hint = false;
   while (millis() - t0 < WAKE_HOLD_MS) {
     uint32_t now = millis();
-    if (digitalRead(PIN_BTN_RIGHT) == HIGH) {
+    if (digitalRead(PIN_BTN_CONFIRM) == HIGH) {
       if (!highSince) highSince = now;
       if (now - highSince >= 30) {  // released for good (ignores contact bounce)
         Serial.println("[power] accidental wake, back to sleep");

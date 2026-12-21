@@ -33,9 +33,7 @@ static void gradient(LGFX_Sprite& g, const Message& m, bool horizontal) {
 
 static void image(LGFX_Sprite& g, const Message& m) {
   g.fillScreen(rgb565(m.bgColor));
-  const CachedImage* img = imageCached();
-  if (!img) return;
-  imageDraw(g, (g.width() - img->w) / 2, (g.height() - img->h) / 2);
+  imageDraw(g);
 }
 
 // ---- particles (stateless: position derived from hash + time) -----------
@@ -144,14 +142,14 @@ static void rainbowBg(LGFX_Sprite& g, uint32_t t) {
 }
 
 constexpr int FIRE_CELL = 3;
-constexpr int FIRE_MAX = 80 * 80;
-static uint8_t heat[FIRE_MAX + 128];
+constexpr int FIRE_COLS = (landscape::WIDTH + FIRE_CELL - 1) / FIRE_CELL;
+constexpr int FIRE_ROWS = (landscape::HEIGHT + FIRE_CELL - 1) / FIRE_CELL;
+static uint8_t heat[FIRE_COLS * FIRE_ROWS];
 
 void effectsReset() { memset(heat, 0, sizeof heat); }
 
 static void fire(LGFX_Sprite& g, const Message& m) {
-  int fw = (g.width() + FIRE_CELL - 1) / FIRE_CELL, fh = (g.height() + FIRE_CELL - 1) / FIRE_CELL;
-  if (fw * fh > FIRE_MAX) return;
+  constexpr int fw = FIRE_COLS, fh = FIRE_ROWS;
   for (int x = 0; x < fw; x++) heat[(fh - 1) * fw + x] = (random(100) < 85) ? 150 + random(106) : 0;
   for (int y = 0; y < fh - 1; y++)
     for (int x = 0; x < fw; x++) {

@@ -3,7 +3,8 @@
   const { h, state } = D;
   const TOOLS = [['brush', '✏️ Pincel'], ['eraser', '🧽 Borrar'], ['fill', '🪣 Rellenar'], ['line', '📏 Línea'], ['rect', '▭ Cuadro'], ['ellipse', '⭕ Óvalo'], ['text', '🔤 Texto']];
 
-  let W = 240, H = 135, cv, ctx, tool = 'brush', size = 4, color = '#FF3D9A', bgc = '#000000', txt = 'Hola', tsize = 28;
+  const W = 240, H = 135;
+  let cv, ctx, tool = 'brush', size = 4, color = '#FF3D9A', bgc = '#000000', txt = 'Hola', tsize = 28;
   let stack = [], drawing = false, start, last, ph = null, root, optBox, photoBox, gal, nameIn, undoBtn;
 
   const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
@@ -14,7 +15,6 @@
 
   function initCanvas() {
     stack = []; ph = null; undoBtn.disabled = true; renderPhotoBox();
-    W = state.status.w || 240; H = state.status.h || 135;
     cv.width = W; cv.height = H;
     ctx = cv.getContext('2d', { willReadFrequently: true });
     ctx.imageSmoothingEnabled = false;
@@ -150,7 +150,7 @@
   }
   function renderGallery() {
     const imgs = D.images();
-    gal.replaceChildren(h('h3', {}, `🖼️ Mis imágenes (${imgs.length})`), imgs.length ? null : h('p', { class: 'hint' }, 'Todavía no hay imágenes.'),
+    gal.replaceChildren(h('h3', {}, `🖼️ Mis imágenes (${imgs.length})`), imgs.length ? '' : h('p', { class: 'hint' }, 'Todavía no hay imágenes.'),
       h('div', { class: 'gal' }, imgs.map((n) => h('div', { class: 'gitem' },
         D.photos.get(n)?.thumb ? h('img', { src: D.photos.get(n)?.thumb, alt: n }) : h('div', { class: 'ph' }, '🖼️'), h('strong', {}, n),
         h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: () => useBg(n) }, 'Fondo'),
@@ -190,7 +190,7 @@
         h('button', { class: 'btn big', onclick: upload }, 'Añadir a la galería de esta pestaña')),
       gal);
     initCanvas(); bindCanvas(); renderOpts(); renderGallery();
-    D.on('state', () => { if (W !== state.status.w || H !== state.status.h) initCanvas(); renderGallery(); });
+    D.on('state', renderGallery);
   }
 
   D.draw = { mount, useBg };

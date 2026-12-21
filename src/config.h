@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include <vector>
+#include "landscape.h"
 
 enum class TextMode : uint8_t { Solid, Gradient, Rainbow };
 enum class Align : uint8_t { Left, Center, Right };
@@ -42,7 +43,7 @@ struct Message {
 
 struct AppConfig {
   uint8_t brightness = 255;  // always normalized to 255
-  uint8_t rotation = 1;
+  uint8_t rotation = landscape::NORMAL;
   bool cycle = true;
   bool randomOrder = false;
   uint16_t sleepMin = 0;
@@ -65,7 +66,7 @@ AppConfig configDefaults();
 /** Global live config. */
 AppConfig& config();
 
-/** Mounts LittleFS and loads /config.json (defaults if missing/corrupt). */
-bool configInit();
+/** Mount LittleFS. Permit formatting or saving defaults only outside an OTA trial. */
+bool configInit(bool allowRepair);
 /** Persists the live config to /config.json. */
 bool configSave(const AppConfig& value = config());

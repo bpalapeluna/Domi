@@ -105,9 +105,16 @@ void imageCacheLoad(const String& name) {
   Serial.printf("[img] mapped %s %ux%u slot %d\n", name.c_str(), h.w, h.h, slot);
 }
 
-void imageDraw(LGFX_Sprite& g, int x, int y) {
+void imageDraw(LGFX_Sprite& g) {
   if (!g_img.w) return;
-  g.pushImage(x, y, g_img.w, g_img.h, (const lgfx::swap565_t*)g_pixels);
+  const auto* pixels = reinterpret_cast<const lgfx::swap565_t*>(g_pixels);
+  const int w = g_img.w, h = g_img.h;
+  if (h <= g.height()) {
+    g.pushImage((g.width()-w)/2, (g.height()-h)/2, w, h, pixels);
+    return;
+  }
+  const float scale = float(g.height()) / h;
+  g.pushImageRotateZoom(g.width()/2.f, g.height()/2.f, w/2.f, h/2.f, 0, scale, scale, w, h, pixels);
 }
 
 bool imageSlotErase(int slot) {

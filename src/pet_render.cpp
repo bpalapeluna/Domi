@@ -1,4 +1,6 @@
 #include "pet_model.h"
+#include "landscape.h"
+#include "domi_fonts.h"
 #include "display.h"
 #include "rocco_sprites.h"
 
@@ -72,47 +74,61 @@ void meter(LGFX_Sprite& g, int x, int y, int w, const char* name, int value, uin
   if (value) g.fillRect(x+65, y+4, (length*value+99)/100, 7, value <= 25 ? 0xFF716Cu : color);
 }
 
-void panel(LGFX_Sprite& g, const Game& game, Action selected, const char* label, bool portrait) {
-  int x = portrait ? 0 : FIELD, y = portrait ? FIELD : 0;
-  int w = g.width()-x, h = g.height()-y;
-  int mid = x + w/2;
-  g.fillRect(x, y, w, h, INK);
-  g.setFont(&lgfx::fonts::efontJA_16_b);
+/** A 9-pixel arrow keeps the button positions readable without Unicode glyphs. */
+void arrow(LGFX_Sprite& g, int x, int y, bool down) {
+  const int sign = down ? 1 : -1;
+  for (int i = -4; i <= 4; ++i) {
+    const int radius = i < 0 ? 1 : 4 - i;
+    g.drawFastHLine(x-radius, y+sign*i, 2*radius+1, GOLD);
+  }
+}
+
+void controls(LGFX_Sprite& g, int mid, int y) {
+  const bool selectDown = landscape::selectPointsDown(displayRotation());
+  g.setFont(&lgfx::fonts::Font0);
+  g.setTextColor(CREAM);
+  arrow(g, mid-39, y, selectDown);
+  g.drawString("Elegir", mid-12, y);
+  arrow(g, mid+20, y, !selectDown);
+  g.drawString("OK", mid+36, y);
+}
+
+void panel(LGFX_Sprite& g, const Game& game, Action selected, const char* label) {
+  constexpr int x = FIELD, w = landscape::WIDTH - FIELD, h = landscape::HEIGHT;
+  constexpr int mid = x + w/2;
+  g.fillRect(x, 0, w, h, INK);
+  g.setFont(&domi_fonts::pixel);
   g.setTextSize(1);
   g.setTextDatum(lgfx::middle_center);
   g.setTextColor(GOLD);
-  g.drawString("Rocco", portrait ? 27 : mid, y+10);
+  g.drawString("Rocco", mid, 10);
   g.setTextColor(CREAM);
-  g.drawString(label, portrait ? 92 : mid, y+(portrait ? 10 : 27));
+  g.drawString(label, mid, 27);
   g.setTextDatum(lgfx::top_left);
-  int top = y+(portrait ? 18 : 36), step = portrait ? 14 : 15;
+  constexpr int top = 36, step = 15;
   meter(g, x, top, w, "Comida", game.food, GOLD);
   meter(g, x, top+step, w, "Ánimo", game.joy, 0xFF98B4u);
   meter(g, x, top+2*step, w, "Energía", game.energy, 0x74D8FFu);
   meter(g, x, top+3*step, w, "Salud", game.health, 0x73E2B1u);
   const char* action = selected == Action::Rest && game.resting ? "Despertar" : ACTIONS[unsigned(selected)];
-  g.fillRect(x+5, y+h-33, w-10, 20, GOLD);
+  g.fillRect(x+5, h-33, w-10, 20, GOLD);
   g.setTextDatum(lgfx::middle_center);
   g.setTextColor(INK);
-  g.drawString(action, mid, y+h-23);
-  g.setFont(&lgfx::fonts::Font0);
-  g.setTextColor(CREAM);
-  g.drawString("Izq elige  Der OK", mid, y+h-6);
+  g.drawString(action, mid, h-23);
+  controls(g, mid, h-7);
 }
 }  // namespace
 
 void draw(const Game& game, Action selected, uint32_t animationMs, bool saveError) {
   auto& g = displayCanvas();
   if (!g.getBuffer()) return;
-  const bool portrait = g.height() > g.width();
   const Pose state = pose(game);
-  const int w = portrait ? g.width() : FIELD;
   int scroll = state == Pose::Walk ? (animationMs / 50 * 3) % 126 : 0;
   if ((animationMs / 2000) % 2) scroll = 126 - scroll;
-  meadow(g, w, state == Pose::Sleep, scroll);
-  if (!portrait) g.fillRect(0, FIELD, w, g.height()-FIELD, INK);
-  puppy(g, w, state, animationMs);
-  panel(g, game, selected, saveError ? "Sin grabar" : status(game, state), portrait);
+  meadow(g, FIELD, state == Pose::Sleep, scroll);
+  g.fillRect(0, FIELD, FIELD, landscape::HEIGHT-FIELD, INK);
+  puppy(g, FIELD, state, animationMs);
+  panel(g, game, selected, saveError ? "Sin grabar" : status(game, state));
   displayPush();
 }
 }  // namespace pet

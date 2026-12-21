@@ -1,6 +1,7 @@
 #include "display.h"
+#include "landscape.h"
 
-/** T-Display ST7789 135x240 on VSPI, backlight PWM on GPIO4. */
+/** The ST7789 driver needs native panel dimensions before applying rotation. */
 class LGFX_Domi : public lgfx::LGFX_Device {
   lgfx::Panel_ST7789 _panel;
   lgfx::Bus_SPI _bus;
@@ -29,8 +30,8 @@ class LGFX_Domi : public lgfx::LGFX_Device {
       cfg.pin_cs = 5;
       cfg.pin_rst = 23;
       cfg.pin_busy = -1;
-      cfg.panel_width = 135;
-      cfg.panel_height = 240;
+      cfg.panel_width = landscape::HEIGHT;
+      cfg.panel_height = landscape::WIDTH;
       cfg.offset_x = 52;
       cfg.offset_y = 40;
       cfg.offset_rotation = 0;
@@ -57,12 +58,11 @@ class LGFX_Domi : public lgfx::LGFX_Device {
 static LGFX_Domi tft;
 static LGFX_Sprite canvas(&tft);
 
-/** (Re)creates the 16-bit sprite matching the current panel size. */
+/** Allocate one shared landscape canvas for the lifetime of the display. */
 static bool makeSprite() {
-  canvas.deleteSprite();
   canvas.setColorDepth(16);
-  if (!canvas.createSprite(tft.width(), tft.height())) {
-    Serial.printf("[display] sprite %dx%d allocation failed\n", tft.width(), tft.height());
+  if (!canvas.createSprite(landscape::WIDTH, landscape::HEIGHT)) {
+    Serial.println("[display] landscape sprite allocation failed");
     return false;
   }
   return true;
@@ -72,22 +72,21 @@ static bool g_inited = false;
 
 /** Idempotent: powerWakeCheck() may already have brought the panel up. */
 bool displayInit(uint8_t rotation, uint8_t brightness) {
-  if (g_inited) return true;
+  if (g_inited) return canvas.getBuffer() || makeSprite();
   g_inited = true;
   tft.init();
-  tft.setRotation(rotation);
-  tft.fillScreen(TFT_BLACK);
+  displaySetRotation(rotation);
   tft.setBrightness(brightness);
   return makeSprite();
 }
 
-bool displaySetRotation(uint8_t rotation) {
-  tft.setRotation(rotation);
+void displaySetRotation(uint8_t rotation) {
+  tft.setRotation(landscape::normalize(rotation));
   tft.fillScreen(TFT_BLACK);
-  return makeSprite();
 }
 
 void displaySetBrightness(uint8_t b) { tft.setBrightness(b); }
+uint8_t displayRotation() { return tft.getRotation(); }
 LGFX_Sprite& displayCanvas() { return canvas; }
 int displayWidth() { return tft.width(); }
 int displayHeight() { return tft.height(); }

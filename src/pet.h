@@ -5,7 +5,7 @@
 void petInit();
 bool petActive();
 /** Route a short press. True means the pet handled it. */
-bool petTap(bool right);
+bool petTap(bool confirm);
 /** Switch to the playlist for an explicit playback command. */
 void petShowMessages();
 /** Advance the active game and draw into the existing display sprite. */

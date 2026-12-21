@@ -7,3 +7,9 @@
 .vscode/ipch
 compile_commands.json
 node_modules/
+
+# Never publish OTA signing keys or partial releases.
+*.pem
+*.key
+web/firmware/**/*.tmp
+src/release.h.tmp

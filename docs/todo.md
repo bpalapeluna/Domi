@@ -1,15 +1,19 @@
 # TODO
 
-[blocked] high: Rocco firmware 2.1.0 compiled. Care rules, both layouts and simulated controls passed. No USB serial board detected. Upload to the classic T-Display, verify physical buttons, NVS after power off and BLE, then obtain user confirmation [src/pet*, src/power.cpp, src/main.cpp, test/pet*]
+[WIP] high: Signed 2.2.0 is ready locally. 23 tests passed, including inactive-slot failure handling. Rehearsed 2.2.1 in an isolated checkout and checked both versions in Chrome with simulated GATT. Pending owner push and one-time USB migration on the identified T-Display. Verify a real BLE update in both slot directions, interrupted writes, rollback and retained messages, images and Rocco progress before user confirmation [partitions.csv, tools/release.cjs, src/ota*, web/firmware/, web/updates.js, docs/architecture.md]
+
+[] high: Landscape-only firmware, bottom select and top confirm hints, compact fonts and packaged editor ready for user review. Before OTA, clean build used 35.3% app flash. Simulated rendering and old backup checks passed. Verify both horizontal directions and accented messages on hardware [src/landscape.h, src/pet_render.cpp, src/config_json.cpp, web/, tools/latin_fonts.py, platformio.ini]
+
+[blocked] high: Rocco firmware 2.1.0 compiled. Care rules and simulated controls passed. A generic USB serial port appeared, but the board is unconfirmed. Identify the classic T-Display before flashing, verify physical buttons, NVS after power off and BLE, then obtain user confirmation [src/pet*, src/power.cpp, src/main.cpp, test/pet*]
 
 [] high: Rocco redraw from three puppy references awaits user review. All eight states exported, 26 frames checked against the packed RGB565 data. Integrated in the local pet mode [tools/pixelart/, assets/rocco/, src/rocco_sprites.h]
 
 [] high: Rename Rocco assets, replace embedded HTTP with external Web Bluetooth editor, browser simulation and build passed, awaiting real BLE test and user confirmation [web/, src/ble*, platformio.ini]
 
-[] medium: 3D Christmas tree background `bg: "xmas"` (1 px point cloud, portrait 135x240, 12 s build, continuous rotation: snow → tree → trunk → ornaments/garland → lights → presents). Points precomputed in flash (no RAM buffers: heap largest ~47 KB). [tools/xmas/gen_xmas.py → src/xmas_points.h + christmas_tree/xmas_points.js; src/xmas.cpp; src/effects.cpp; src/config.h Bg::Xmas; src/config_json.cpp BGS; web/editor.js; web/main.js preset; browser preview christmas_tree/index.html]
+[] medium: Verify the 240×135 Christmas tree background on hardware. The editor and browser preview use landscape. Points stay in flash, the animation builds for 12 seconds and then rotates continuously [tools/xmas/gen_xmas.py, src/xmas_points.h, src/xmas.cpp, web/editor.js, web/main.js, christmas_tree/index.html]
 
 [] medium: Verify on hardware over time: fps of heavy effects (fire, plasma), battery % calibration, BLE range [src/effects.cpp, src/power.cpp]
-[] high: Verify on hardware: left tap selects care or advances playlist, right tap confirms or returns to Rocco, right hold 2 s = power off (backlight fully dark), hold 1 s to wake, short tap must NOT wake; measure sleep current [src/power.cpp, src/sleep.cpp]
+[] high: Verify on hardware in default landscape: bottom tap selects care or advances playlist, top tap confirms or returns to Rocco, top hold 2 s = power off (backlight fully dark), hold 1 s to wake, short tap must NOT wake. Measure sleep current [src/power.cpp, src/sleep.cpp]
 
 ## Recently completed
 - [done] 2026-12-11 high: Hair-clip firmware + phone web UI [platformio.ini, partitions.csv, src/*, web/*; contract in docs/architecture.md]

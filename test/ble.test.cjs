@@ -2,6 +2,16 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { exchange, neededImages } = require('../web/ble.js');
 
+test('editor normalizes old rotations and keeps the horizontal flip', () => {
+  const source = require('node:fs').readFileSync('web/api.js', 'utf8');
+  const normalize = require('node:vm').runInNewContext(source + '\nD.landscapeConfig');
+  for (const rotation of [0, 1, 2, 3, 4, -1, null, '3', undefined]) {
+    const config = normalize({ rotation, messages: [{text: '¡Hola!'}] });
+    assert.equal(config.rotation, rotation === 3 ? 3 : 1);
+    assert.equal(config.messages[0].text, '¡Hola!');
+  }
+});
+
 test('only referenced photos are sent once', () => {
   const photo = { bg: 'image', image: 'rocco' };
   assert.deepEqual(neededImages([photo, photo, {bg:'solid',image:'old'}]), ['rocco']);

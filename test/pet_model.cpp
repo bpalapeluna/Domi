@@ -1,7 +1,17 @@
 #include <cassert>
+#include "landscape.h"
 #include "pet_model.h"
 
 using namespace pet;
+
+static void buttonPositions() {
+  static_assert(landscape::WIDTH == 240 && landscape::HEIGHT == 135);
+  for (int rotation = -1; rotation <= 256; ++rotation) {
+    auto normalized = landscape::normalize(rotation);
+    assert(normalized == (rotation == 3 ? 3 : 1));
+    assert(landscape::selectPointsDown(normalized) == (rotation != 3));
+  }
+}
 
 static void actions() {
   Game g;
@@ -75,6 +85,7 @@ static void storage() {
 }
 
 int main() {
+  buttonPositions();
   actions();
   timing();
   storage();

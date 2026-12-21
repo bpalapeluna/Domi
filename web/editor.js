@@ -19,7 +19,6 @@
 
   /** Approximate CSS rendering of a message (not pixel-exact: the clip is the real preview). */
   D.mini = (m) => {
-    const st = state.status;
     const bg = m.bg === 'image' && D.photos.has(m.image) ? 'center / contain no-repeat url(' + D.photos.get(m.image).thumb + ')'
       : m.bg === 'solid' ? m.bgColor : m.bg === 'gradient_h' ? `linear-gradient(90deg,${m.bgColor},${m.bgColor2})`
       : m.bg === 'gradient_v' ? `linear-gradient(180deg,${m.bgColor},${m.bgColor2})` : BGCSS[m.bg] || '#111';
@@ -35,7 +34,7 @@
       + (m.outline ? `-webkit-text-stroke:${m.outline * 0.8}px ${m.outlineColor};paint-order:stroke fill;` : '')
       + (m.shadow ? 'filter:drop-shadow(1px 2px 0 rgba(0,0,0,.8));' : '');
     const el = h('div', { class: 'mini', 'aria-hidden': 'true' }, span, BGMARK[m.bg] ? h('i', { class: 'bgmark' }, BGMARK[m.bg]) : null);
-    el.style.cssText = `aspect-ratio:${st.w || 240}/${st.h || 135};background:${bg};justify-content:${jc};align-items:${ai}`;
+    el.style.cssText = `background:${bg};justify-content:${jc};align-items:${ai}`;
     return el;
   };
 
@@ -57,6 +56,7 @@
     info.replaceChildren(...[
       h('span', { class: 'cnt' + (n > 200 ? ' bad' : '') }, `${n}/200 bytes`),
       font && !font.latin1 && ACCENTS.test(draft.text) ? h('span', { class: 'warn' }, '⚠️ Esta letra no tiene acentos ni ñ: saldrán sin ellos') : null,
+      font?.latin1 && /[^\u0000-\u00ff]/u.test(D.stripEmoji(draft.text)) ? h('span', { class: 'warn' }, 'Algunos caracteres quedan fuera de Latin-1 y no se verán en el clip.') : null,
       D.stripEmoji(draft.text) !== draft.text.trim() ? h('span', { class: 'warn' }, '⚠️ Los emoji no se ven en el clip') : null].filter(Boolean));
     dbPreview();
   }

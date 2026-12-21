@@ -39,8 +39,8 @@ AppConfig configDefaults() {
   return c;
 }
 
-bool configInit() {
-  if (!LittleFS.begin(true)) {
+bool configInit(bool allowRepair) {
+  if (!LittleFS.begin(allowRepair)) {
     Serial.println("[config] LittleFS mount failed");
     g_config = configDefaults();
     return false;
@@ -49,7 +49,7 @@ bool configInit() {
   if (!f) {
     Serial.println("[config] no config.json, using defaults");
     g_config = configDefaults();
-    return configSave();
+    return allowRepair && configSave();
   }
   JsonDocument doc;
   DeserializationError e = deserializeJson(doc, f);
@@ -58,7 +58,7 @@ bool configInit() {
   if (e || !configFromJson(doc.as<JsonVariantConst>(), g_config, err)) {
     Serial.printf("[config] invalid config.json (%s %s), using defaults\n", e.c_str(), err.c_str());
     g_config = configDefaults();
-    return configSave();
+    return allowRepair && configSave();
   }
   return true;
 }

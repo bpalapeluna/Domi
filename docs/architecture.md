@@ -8,12 +8,21 @@ The classic LilyGO T-Display always boots into Rocco, a local virtual pet. The a
 
 ```mermaid
 flowchart LR
+  Owner[pnpm release on owner Mac] -->|Signed metadata and application| Git[GitHub push]
+  Git -->|Automatic deployment| Host
   Host[HTTPS static host] --> Browser[web editor + canvas]
   Browser <-->|Web Bluetooth| BLE[NimBLE GATT]
   BLE --> Queue[bounded packet queue]
   Queue --> Loop[main loop commands]
+  Loop -->|Authorized update| Inactive[(Inactive OTA slot)]
+  Inactive -->|Image and digest valid| Trial[Trial boot]
+  Trial -->|Startup passes| Accept[Confirm new version]
+  Trial -->|Failure| Fallback[Roll back]
   Loop --> Mode{Display mode}
   Mode -->|Rocco| Game[Pet needs and actions]
+  Library[LovyanGFX 1.3.1] -->|Build time| Latin[Compact Latin-1 fonts]
+  Latin --> PetDraw
+  Latin --> Renderer
   Game <--> NVS[(NVS rocco/state)]
   Game --> PetDraw[Pet renderer]
   Tiles[Flash animation tiles] --> PetDraw
@@ -23,7 +32,7 @@ flowchart LR
   Loop --> Slots[(RGB565 slots)]
   Slots -->|mmap| Renderer
   Config --> Renderer[renderer + effects]
-  Renderer --> Sprite[LGFX sprite] --> LCD[ST7789]
+  Renderer --> Sprite[240×135 LGFX sprite] --> LCD[ST7789]
   Buttons[GPIO0 / GPIO35] --> Power[power + sleep]
   Power --> BLE
   Power -->|Short presses| Mode
@@ -31,10 +40,20 @@ flowchart LR
 
 ## Deployment
 
-- Publish the contents of `web/` directly on HTTPS, with index.html and all siblings together. No build, backend, account or media upload to the host. Web Bluetooth requires a compatible browser such as Chrome on Android. Safari on iOS lacks this API. Local development can use localhost.
-- Build with `pio run` and flash the classic T-Display with `pio run -t upload`. Preserve existing partitions. No filesystem upload. The old Wi-Fi fields are ignored and disappear on the next config save.
-- Hold left for one second after boot, click “Conectar por Bluetooth” and select Domi-Clip within 60 seconds. One central at a time. The window limits discovery but there is no pairing PIN or authenticated client identity. Use in a trusted location. Disconnect and hold again to reopen.
-- Run `pnpm test` for protocol, sprite and game tests. The game tests use a host C++17 compiler (`CXX` or `c++`). On hardware verify a full photo, interrupted transfer, restart, cleanup, rotation and deep sleep. Keep originals separately. Browser drafts only last for the tab and JSON backups omit pixels.
+- The owner's GitHub push triggers the existing static deployment of `web/` to HTTPS. Serve index.html, its siblings and the entire firmware directory at the same relative paths. The editor needs no hosted build or backend. Web Bluetooth requires a compatible browser such as [Chrome on Android](https://developer.chrome.com/docs/capabilities/bluetooth). Safari on iOS lacks this API. Local development can use localhost.
+- One-time USB migration for 2.1.0 and earlier: export settings first, retain original pictures and use `pnpm exec "$HOME/.platformio/penv/bin/pio" run -e lilygo-t-display -t upload` on the identified classic T-Display. This installs the bootloader, two-slot table and update receiver. Do not erase flash or upload a filesystem. The application file served by the editor alone cannot migrate the table. The pre-build hook creates compact fonts from the installed LovyanGFX dependency.
+- Hold the select button (bottom in default landscape) for one second after boot, click “Conectar por Bluetooth” and select Domi-Clip within 60 seconds. One central at a time. The window limits discovery but there is no pairing PIN or authenticated client identity. Use in a trusted location. Disconnect and hold again to reopen.
+- Run `pnpm test` for protocol, layout, font, sprite and game tests. Host tests use Python 3 and a C++17 compiler (`CXX` or `c++`). On hardware verify a full photo, interrupted transfer, restart, cleanup, 180° flip and deep sleep. Keep originals separately. Browser drafts only last for the tab and JSON backups omit pixels.
+
+### Publishing a firmware update
+
+1. On the signing Mac, run `pnpm release` from the project root after firmware edits. It increments the patch version, builds with PlatformIO, signs the release, copies the font files and runs the tests. To set a specific higher version and Spanish release notes use `pnpm release 2.3.0 "Mejoras en las animaciones de Rocco."`. Each component ranges from 0 to 999. Notes use at most 240 UTF-8 bytes on one line. Tested with Node.js 22.
+2. Commit the source edits, generated `src/release.h` and `web/firmware/` together, then push to GitHub normally. Include the new editor scripts and assets in the initial push. A website-only change needs no new firmware. The release command never publishes or flashes a device. The legacy archive is outside this workflow.
+3. Back up `~/.config/domi/ota-signing.pem` securely outside Git and the website. Only the public key ships on the clip. Missing or mismatched keys stop the release. Restore the same key on a new publishing machine. Replacing a lost key requires USB installation of a new verifier.
+
+On connection the editor fetches `firmware/latest.json` without browser caching. It checks again every five minutes while visible, connected and without an active notice. A manual check in Settings reopens a dismissed offer. A connected device lacking OTA support gets USB instructions. No background push notification is sent when the page is closed.
+
+After confirmation the editor downloads `firmware/firmware.bin?v=<sha256>`, verifies the ESP32 header, size and SHA-256, and serializes the transfer with other GATT operations. Keep the tab open and the clip powered. A disconnect or 30 seconds of inactivity aborts an unfinished write. Reconnect to restart from byte zero or confirm the installed version after reboot. A transfer acknowledgment alone does not confirm a successful boot.
 
 ## Hardware (classic T-Display, ESP32-D0WDQ6, 4 MB flash)
 
@@ -42,41 +61,57 @@ flowchart LR
 |---|---|
 | TFT MOSI / SCLK / CS / DC / RST | 19 / 18 / 5 / 16 / 23 |
 | Backlight (PWM) | 4 |
-| Button left / right | 0 / 35 (active low; 35 has no pull-up internally but board has one) |
+| Select / confirm (bottom / top in default landscape) | 0 / 35 (active low, board provides GPIO35 pull-up) |
 | Battery ADC (divider x2) | 34 (ADC enable on GPIO14 = HIGH) |
 
-Panel: ST7789, 135x240, offset_x 52, offset_y 40, invert = true, SPI3_HOST, 40 MHz.
+Panel: ST7789 with native controller dimensions 135×240, offset_x 52, offset_y 40, invert = true, SPI3_HOST, 40 MHz. The display always runs at 240×135. Flipping by 180° reuses the same 64,800-byte canvas.
 
 ## Firmware layout
 
 | File | Responsibility |
 |---|---|
 | `src/main.cpp` | setup/loop wiring only (~35 fps frame tick) |
-| `src/display.*` | LovyanGFX panel config, sprite, backlight |
+| `src/display.*`, `src/landscape.h` | LovyanGFX panel config, horizontal rotation policy, sprite, backlight and button positions |
 | `src/config.h`, `config_json.cpp`, `config_store.cpp` | structs, JSON parse/normalize, LittleFS persistence, defaults |
 | `src/fonts.*` | font table (id, label, latin1) |
 | `src/pet.*` | local mode, care menu, clock and NVS checkpoints |
 | `src/pet_model.*` | portable game rules and versioned save codec |
-| `src/pet_render.cpp`, `src/rocco_sprites.h` | meadow, status display and 4x animation playback |
+| `src/pet_render.cpp`, `src/rocco_sprites.h` | meadow, status display, rotation-aware button hints and 4x animation playback |
 | `src/player.*` | current message, cycling, preview override, goto/next/prev |
 | `src/renderer.*`, `text_render.*`, `tokens.*` | frame composition, text + text animations, {hora}/{fecha}/{bat}/{dia} |
 | `src/effects.*` | animated backgrounds |
 | `src/xmas*.cpp`, `xmas.h`, `xmas_internal.h`, `xmas_points.h` | `bg: "xmas"` 3D Christmas tree (1 px point cloud) |
 | `src/images.*` | slot validation, flash mapping and streamed writes |
 | `src/ble.*`, `ble_commands.*` | GATT framing, queue, JSON commands and streamed uploads |
+| `src/ota.*`, `ota_policy.h`, `ota_verify.*` | Update state, bounds, PSA verification, inactive-slot writes and first-boot checks |
+| `tools/release.cjs`, `src/release.h` | Local signing, version and device verification key |
+| `web/firmware.js`, `web/updates.js` | Shared manifest format, polling, user consent, download, progress and reconnect |
 | `src/power.*` | battery ADC, buttons, deep sleep |
 | `fix_c_std.py` | PIO pre-script: compiles LovyanGFX `lgfx_qrcode.c` as gnu17 (toolchain defaults to gnu23) |
+| `tools/prepare_fonts.py`, `tools/latin_fonts.py` | Generate the shared font header and copy the font notices to the build directory |
 | `web/*` | phone UI (static vanilla JS, Web Bluetooth) |
 
-Libraries: LovyanGFX 1.3.1 (1.2.7 fails on core 3.x), ArduinoJson 7.2.0. NimBLE-Arduino 2.6.0. Firmware 2.1.0 uses 15.4 % static RAM and 79.8 % of the 2.75 MB app partition (IPA fonts ~800 KB, xmas points ~46 KB).
+Libraries: LovyanGFX 1.3.1 (1.2.7 fails on core 3.x), ArduinoJson 7.2.0 and NimBLE-Arduino 2.6.0.
 
-Fonts with real Spanish accents: `ipa_sans`, `ipa_serif`, `efont`. Others are ASCII-only (transliterated).
+Font IDs `ipa_sans`, `ipa_serif` and `efont` retain their original Latin-1 glyphs, including Spanish accents, ñ, ü, ¡ and ¿. The editor warns about characters outside this range. Other fonts are ASCII-only (transliterated).
 
 Images: stored in the `images` flash partition, one 64 KB slot each (32-byte header {magic 'DOMI', w, h, name[24]} + RGB565 BE pixels). Drawn straight from `esp_partition_mmap` of the active slot: zero RAM. Upload streams into the slot; header written last so a partial upload stays free.
 
 Empty text is valid. Status polling does not reset the sleep timer. Saves write a temporary JSON file and rename it before replacing the live playlist and deleting unreferenced images. Staged photos use free slots with new names. Disconnect discards unsaved staged images. Power loss after an image header was committed can leave an orphan until the next save. With 15 slots occupied, save a shorter list before adding another photo.
 
-Partitions (`partitions.csv`): nvs (includes pet progress), otadata, app0 0x2B0000 (2.75 MB, app at ~80 %), `images` raw data subtype 0x40 at 0x2C0000 size 0xF0000 (15 slots x 64 KB), `spiffs` (LittleFS, config only) 0x40000, coredump.
+### Flash usage
+
+The 4 MiB flash layout in `partitions.csv` splits the former 2,752 KiB app range into app0 (0x10000, 1,344 KiB) and app1 (0x160000, 1,408 KiB). Updates must fit the smaller 1,376,256-byte slot in both directions. The offsets of NVS (pet progress), otadata, `images` (raw subtype 0x40 at 0x2C0000, 15 × 64 KiB), `spiffs` (LittleFS at 0x3B0000, 256 KiB) and coredump are unchanged.
+
+The 2.2.0 build reports 47,560 bytes of static RAM (14.5%) and 1,042,671 bytes of program sections (75.8% of app0) in PlatformIO. The complete `firmware.bin` is 1,062,528 bytes, up 47,104 bytes from the optimized single-slot build. The editor is served separately. Local playback still needs fonts, text layout, effects and the pet renderer. The 3×3 fire cells need an 80×45 heat buffer.
+
+The three compact font arrays total 17,485 bytes. Rocco and the message table share the pixel font. Check `firmware.map` with `python -m esp_idf_size --files` in the PlatformIO environment, excluding uninitialized BSS from flash totals.
+
+### Font generation
+
+The generator reads the [U8g2 table header](https://github.com/olikraus/u8g2/wiki/u8g2fontformat), validates letter offsets, glyph boundaries and Spanish coverage, and replaces the extended Unicode section with a terminating index. It writes `domi_fonts.h` and the original license notices under `.pio/build/lilygo-t-display/fonts/`. The release command copies them to `web/firmware/fonts/` alongside the restoration instructions. The installed library stays unchanged.
+
+The Domi sans and serif subsets derive from IPAex fonts and use the IPA Font License Agreement v1.0. The pixel subset retains the /efont/ copyright terms. Keep the generated header, notices and generation instructions with distributed builds. To restore the original tables, replace `domi_fonts::sans`, `domi_fonts::serif` and `domi_fonts::pixel` in `src/fonts.cpp` and `src/pet_render.cpp` with `lgfx::fonts::lgfxJapanGothicP_32`, `lgfx::fonts::lgfxJapanMinchoP_32` and `lgfx::fonts::efontJA_16_b` respectively, then rebuild.
 
 ## Data model (`/config.json`)
 
@@ -84,7 +119,7 @@ Partitions (`partitions.csv`): nvs (includes pet progress), otadata, app0 0x2B00
 {
   "v": 1,
   "brightness": 255,          // fixed
-  "rotation": 1,              // 0-3 (1,3 landscape 240x135; 0,2 portrait 135x240)
+  "rotation": 1,              // 1 normal, 3 flipped 180 degrees, all other inputs normalize to 1
   "cycle": true,              // auto-advance messages
   "order": "seq",             // "seq" | "random"
   "sleepMin": 0,              // deep sleep after N min, 0 = never
@@ -143,26 +178,39 @@ UUIDs use `fc6d000N-1480-47bc-a9ad-be69c301bc62` with N=1 service, 2 acknowledge
 | time | epoch seconds and tz offset minutes | ok |
 | action | cmd = next, prev, goto (with i), sleep or reboot | ok, navigation enters Messages |
 | image | name, w, h | ok, then stream exactly 2 × w × h bytes of big-endian RGB565 |
+| otaBegin | full signed manifest | ok after metadata verification and inactive slot preparation |
+| otaAbort | — | ok, discard transfer state and keep the current boot selection |
+| otaEnd | — | ok, reboot=true after all bytes and image checks pass |
+
+Status and config responses always report w=240 and h=135. Firmware loads and saves and browser imports normalize unsupported rotations to 1. Existing config files are updated on the next save. New drawings, previews and photo uploads use a 240×135 canvas. Stored images retain their original dimensions and tall backgrounds scale down to fit without rewriting the slot.
 
 Images use names matching `[a-z0-9_-]{1,24}`, dimensions 1–240 and at most 32,400 pixels. The four-byte canvas dimension header stays in the browser.
 
-`status`: `{"version","batV","batPct","usb","fsFree","fsTotal","images":[names],"w","h","uptime","clients"}`.
+`status`: `{"version","ota":1,"batV","batPct","usb","fsFree","fsTotal","images":[names],"w","h","uptime","clients"}`.
 `fonts`: `[{"id","label","latin1"}]` — `latin1:false` fonts are ASCII only; firmware
 transliterates accents (á→a, ñ→n, ¿¡ dropped) for those.
+
+### Update protocol
+
+- Manifest fields are `target` (`domi-t-display-v1`), `version`, `size` in bytes, lowercase hex `sha256`, `notes` and lowercase hex `signature`. Sign the first five values in order as UTF-8 joined by LF using ECDSA P-256 with SHA-256 and a 64-byte IEEE P1363 signature. The clip requires a strictly higher numeric version, a matching target and a valid signature before opening the inactive slot.
+- Write 6 + uint32 absolute offset + uint16 block length, both little-endian. Send the bytes with prefix 2 and finish with 3. Every block is 4,096 bytes except the last. Require `{ok:true,received:<next offset>}` before continuing. Reject gaps, duplicates, partial blocks or overflow. Other editor operations are blocked during transfer.
+- The main loop validates the application with `esp_ota_end`, reads the written bytes back into the same 4 KiB buffer, checks the signed digest and only then selects the new boot partition. It saves Rocco before restart. The [ESP-IDF rollback path](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/system/ota.html) defers confirmation until configuration, display and image storage initialization pass. Trial boots disable automatic LittleFS formatting and replacement of unreadable settings.
 
 ## Buttons
 
 | Button | Action |
 |---|---|
-| GPIO0 (left) | tap to select the next pet action or advance the current message. Hold 1 s for BLE discovery |
-| GPIO35 (right) | tap under 0.5 s to confirm or return from Messages to Rocco. Hold 2 s to power off. Releasing after the 0.5 s hint cancels shutdown without activating a care action |
+| GPIO0 (select) | tap to select the next pet action or advance the current message. Hold 1 s for BLE discovery |
+| GPIO35 (confirm) | tap under 0.5 s to confirm or return from Messages to Rocco. Hold 2 s to power off. Releasing after the 0.5 s hint cancels shutdown without activating a care action |
+
+The Rocco footer shows ↓ Elegir and ↑ OK in default landscape. The arrows reverse when the display is flipped 180°. GPIO roles stay fixed. The editor uses the saved rotation for the wake hint.
 
 Power off (`src/sleep.cpp`): NimBLE shutdown, ST7789 sleep-in, GPIO4 (backlight) and GPIO14 (battery divider) driven low and latched with `rtc_gpio_hold_en`, GPIO12/15 isolated, wait for button release, ext1 wake on GPIO35 ALL_LOW, RTC_PERIPH/SLOW/FAST/XTAL powered down. Wake (ext1) requires GPIO35 held ~1 s ("Encendiendo..." after 0.4 s) else back to sleep; every wake is a full boot (BLE stays idle). Brightness is always 255 (`brightness` JSON field kept, normalized to 255).
 
 ## Rocco game
 
 - Boot and wake always show Rocco. A held wake button must be released before input is accepted. Choose “Mensajes” to resume the current playlist entry from its beginning. Explicit BLE navigation or preview also opens Messages. Saving a playlist alone preserves the active mode.
-- The main loop advances the game only in Rocco mode, using unsigned elapsed milliseconds. The game and playlist share one RGB565 canvas. The 128x128 puppy fits both orientations with the status panel to the right or below. Walking reverses every two seconds. Healthy idle puppies trot for four seconds every fourteen seconds.
+- The main loop advances the game only in Rocco mode, using unsigned elapsed milliseconds. The game and playlist share one RGB565 canvas. The 128×128 puppy is always beside the status panel. Walking reverses every two seconds. Healthy idle puppies trot for four seconds every fourteen seconds.
 - Food, joy, energy and health start at 80, 70, 85 and 100 and stay within 0–100. Each active minute costs 2 food, 1 joy and 1 energy (unless napping). Empty food or joy costs 3 health per minute. Food and joy above 25 restore 1 health per minute. There is no permanent loss.
 - “Comer” adds 35 food. “Jugar” adds 35 joy for 8 energy and 4 food. “Pasear” adds 25 joy for 12 energy and 6 food. Both exercise actions require health and food above 25 and at least 12 energy. “Dormir” restores 5 energy every 3 seconds until full. “Despertar” or another care action ends the nap. “Curar” adds 55 health.
 - Short reactions take priority over illness, hunger, sadness and idle movement. A nap displays the night scene. The device sleep timer still applies during play.
@@ -183,5 +231,5 @@ Write after 1.5 s without another care action, every five minutes during play, w
 - Source of truth: `tools/xmas/gen_xmas.py` (seed 42, deterministic). Run `python3 tools/xmas/gen_xmas.py` to regenerate `src/xmas_points.h` (5,044 points x 8 B `{int16 x,y,z; uint8 mat; uint8 t0}`, world units x 256, t0 in 50 ms ticks, sorted by t0; plus 30 ornaments, 6 presents, palette) and `christmas_tree/xmas_points.js`.
 - Points are const flash data: zero RAM except a 1 KB shade LUT + 256 B sine table. No z-buffer: 3 depth-bucket passes (back/mid/front) with depth shading.
 - Timeline plays once per message start (0-2 snow, 2-6 tree grows top-down, 6-7 trunk, 7-9 ornaments + garland, 9-11 lights + star, 11-12 presents); after 12 s the finished tree stays forever (build time clamped to BUILD_MS). Rotation 1 rev / 20 s, twinkle and light snow use total message time. Re-showing the message (playlist cycling) replays the build.
-- Designed for portrait 135x240 (rotation 0/2); scale is width-limited (~10.3 px/unit).
+- Firmware and preview use 240×135 with a height-limited scale of about 6.7 pixels per unit.
 - Browser preview: `christmas_tree/index.html` (port of the same algorithm) — needs http (`python3 -m http.server` in `christmas_tree/`), `?t=9.5` start second, Space pause, R restart.

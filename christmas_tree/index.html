@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Árbol navideño 135x240</title>
+<title>Árbol navideño 240×135</title>
 <style>
   html, body { margin: 0; height: 100%; background: #0b0f17; overflow: hidden; }
   body { display: flex; align-items: center; justify-content: center; }
@@ -11,12 +11,12 @@
 </style>
 </head>
 <body>
-<canvas id="c" width="135" height="240"></canvas>
+<canvas id="c" width="240" height="135"></canvas>
 <script src="./xmas_points.js"></script>
 <script>
 'use strict';
 /* Faithful port of src/xmas*.cpp (fixed-point, 3 depth passes, no z-buffer). Keys: R restart, Space pause. ?t=9.5 start second. */
-const W = 135, H = 240, BG = 0x0B0F17;
+const W = 240, H = 135, BG = 0x0B0F17;
 const BUILD_MS = 12000, ROT_MS = 20000, FADE_MS = 300, POP_MS = 250, TILT = 0.25;
 const X = window.XMAS, P = X.points, ORN = X.ornaments, PRE = X.presents, NPTS = P.length / 5;
 const CAM256 = 40 * 256;

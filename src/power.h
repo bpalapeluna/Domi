@@ -2,14 +2,14 @@
 // Battery, buttons, idle timeout and deep sleep.
 #include <Arduino.h>
 
-constexpr int PIN_BTN_LEFT = 0, PIN_BTN_RIGHT = 35, PIN_ADC_EN = 14, PIN_BL = 4;
+constexpr int PIN_BTN_SELECT = 0, PIN_BTN_CONFIRM = 35, PIN_ADC_EN = 14, PIN_BL = 4;
 
 /** Releases deep-sleep pin holds (called by powerInit before touching GPIO4/14). */
 void powerReleaseHolds();
 /** Releases sleep pin holds, configures pins; call first in setup(). */
 void powerInit();
 /**
- * After an ext1 (button) wake, requires the right button held ~1 s, else goes straight back to sleep.
+ * After an ext1 (button) wake, requires the confirm button held ~1 s, else goes straight back to sleep.
  * Call early in setup(), after configInit() and before BLE. No-op on normal power-on/reset.
  */
 void powerWakeCheck();

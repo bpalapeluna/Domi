@@ -1,1 +1,7 @@
-{"private":true,"scripts":{"test":"node --test test/*.test.cjs"}}
+{
+  "private": true,
+  "scripts": {
+    "test": "node --test test/*.test.cjs",
+    "release": "node tools/release.cjs"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "target": "domi-t-display-v1",
+  "version": "2.2.0",
+  "size": 1062528,
+  "sha256": "7363138396e55b16100ec31a10d3be3b9f949041c20c8245f9063a5920c287f3",
+  "notes": "Ahora puedes actualizar el clip por Bluetooth. Rocco y tus mensajes se muestran siempre en horizontal.",
+  "signature": "1d3301b9c974b041b1a83ded857bc8667f6523ef9dceba8782ac7af90ec8d67be0b483759000f1ea01819ee09fca223ad8fd90dfd330ee5f3039f231c007f3ab"
+}

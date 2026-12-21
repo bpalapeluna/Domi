@@ -7,7 +7,7 @@
 
 constexpr int PIN_BAT = 34;
 constexpr uint32_t DEBOUNCE_MS = 30, LONG_MS = 1000, BAT_PERIOD_MS = 2000;
-constexpr uint32_t OFF_HINT_MS = 500, OFF_HOLD_MS = 2000;  // right button: feedback / power-off thresholds
+constexpr uint32_t OFF_HINT_MS = 500, OFF_HOLD_MS = 2000;  // confirm button feedback and power-off
 
 static float g_batV = 0;
 static uint32_t g_lastActivity = 0, g_lastBat = 0;
@@ -59,8 +59,8 @@ void powerTouch() { g_lastActivity = millis(); }
 
 void powerInit() {
   powerReleaseHolds();  // must precede any use of GPIO4/14 (holds survive deep sleep)
-  pinMode(PIN_BTN_LEFT, INPUT_PULLUP);
-  pinMode(PIN_BTN_RIGHT, INPUT);  // GPIO35 has no internal pull-up; board provides one
+  pinMode(PIN_BTN_SELECT, INPUT_PULLUP);
+  pinMode(PIN_BTN_CONFIRM, INPUT);  // GPIO35 has no internal pull-up; board provides one
   pinMode(PIN_ADC_EN, OUTPUT);
   analogReadResolution(12);
   readBattery();
@@ -71,8 +71,8 @@ static bool g_feedback = false;
 static uint32_t noticeUntil;
 bool powerHoldFeedback() { return g_feedback || (noticeUntil && (int32_t)(noticeUntil - millis()) > 0); }
 
-/** Right button: feedback after OFF_HINT_MS held, power off at OFF_HOLD_MS; early release cancels. */
-static void handleRightHold(const Button& b, uint32_t now) {
+/** Show feedback before shutdown and cancel on early release. */
+static void handleConfirmHold(const Button& b, uint32_t now) {
   uint32_t held = b.down ? now - b.pressedAt : 0;
   if (held >= OFF_HOLD_MS) powerSleep();
   if (held >= OFF_HINT_MS) {
@@ -86,26 +86,26 @@ static void handleRightHold(const Button& b, uint32_t now) {
 
 /** Route taps by mode. Never convert a wake or cancelled power-off hold to an action. */
 static void handleButtons(uint32_t now) {
-  static Button left{PIN_BTN_LEFT}, right{PIN_BTN_RIGHT};
+  static Button selectButton{PIN_BTN_SELECT}, confirmButton{PIN_BTN_CONFIRM};
   static bool waitForRelease = true;
-  if (waitForRelease && digitalRead(PIN_BTN_RIGHT) == LOW) return;
+  if (waitForRelease && digitalRead(PIN_BTN_CONFIRM) == LOW) return;
   waitForRelease = false;
-  Press l = pollButton(left, now);
-  Press r = pollButton(right, now);
-  if (l == Press::Long) {
+  const Press selectPress = pollButton(selectButton, now);
+  const Press confirmPress = pollButton(confirmButton, now);
+  if (selectPress == Press::Long) {
     displayMessage(bleAdvertise() ? "Domi-Clip" : "Error BLE");
     powerTouch();
     noticeUntil = millis() + 1500;
   }
-  if (l == Press::Short && !right.down) {
+  if (selectPress == Press::Short && !confirmButton.down) {
     powerTouch();
     if (!petTap(false)) playerNext();
   }
-  if (r == Press::Short && now - right.pressedAt < OFF_HINT_MS && !left.down) {
+  if (confirmPress == Press::Short && now - confirmButton.pressedAt < OFF_HINT_MS && !selectButton.down) {
     powerTouch();
     petTap(true);
   }
-  handleRightHold(right, now);
+  handleConfirmHold(confirmButton, now);
 }
 
 void powerUpdate(uint32_t now) {
