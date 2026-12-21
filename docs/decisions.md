@@ -1,5 +1,11 @@
 # Decisions
 
+## 2026-12-21 — Isolate Rocco editions
+- The owner requires every variant to preserve all of the original Rocco files. Keep the base model, controls, palette, frames and artwork exporters intact. Use a separate renderer selected by the PlatformIO source filter. Editing the original renderer or rewriting generated sprites could mix seasons and break the baseline.
+- The owner distributes editions as firmware releases. Precompose each holiday tile on the development machine, crop transparent row margins and compile exactly one sprite bank. Exclude all other renderers and banks. A date switch would retain extra assets in flash and require a reliable clock.
+- Put the small, unchanged status panel in the variant copy. Test its output against the original so future editions do not silently change controls or meter behavior. Use the existing canvas.
+- Only Play should trigger the snowman. Both Heal and Play report Happy, and the user can move the menu while the reaction is running. Identify the original Play interval using elapsed plus remaining reaction time and protect that coupling with a test against the unmodified game model.
+
 ## 2026-12-20 — Signed updates from the existing static deployment
 - The owner publishes the web directory through a GitHub push. Generate a signed manifest and application image locally in that directory. Keep the private key outside the checkout, pin the public key on the clip and retain the static HTTPS deployment. No upload service, hosted signing key or second radio is needed.
 - Split the old app range into two aligned OTA slots. Keep all data offsets and cap both directions at the smaller slot. Install the new partition table and receiver over USB once. Write only the inactive slot, verify its digest and application image before boot selection, then defer rollback confirmation until startup checks pass.

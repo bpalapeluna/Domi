@@ -1,6 +1,8 @@
 # TODO
 
-[WIP] high: Signed 2.2.0 is ready locally. 23 tests passed, including inactive-slot failure handling. Rehearsed 2.2.1 in an isolated checkout and checked both versions in Chrome with simulated GATT. Pending owner push and one-time USB migration on the identified T-Display. Verify a real BLE update in both slot directions, interrupted writes, rollback and retained messages, images and Rocco progress before user confirmation [partitions.csv, tools/release.cjs, src/ota*, web/firmware/, web/updates.js, docs/architecture.md]
+[WIP] high: Christmas 2.2.1 prepared locally. All 21 original file hashes match, the application contains all 29 holiday tiles and no base tiles. 27 tests and a simulated Chrome update from 2.2.0 passed. Await owner review, GitHub push and physical verification of snowball timing and the display on the T-Display [AGENTS.md, src/variants/christmas/, test/rocco_christmas*, assets/rocco_christmas/, web/firmware/]
+
+[] high: Signed 2.2.0 introduced OTA. 23 tests passed, including inactive-slot failure handling. Rehearsed 2.2.1 in an isolated checkout and checked both versions in Chrome with simulated GATT. Verify a real BLE update in both slot directions, interrupted writes, rollback and retained messages, images and Rocco progress before user confirmation [partitions.csv, tools/release.cjs, src/ota*, web/firmware/, web/updates.js, docs/architecture.md]
 
 [] high: Landscape-only firmware, bottom select and top confirm hints, compact fonts and packaged editor ready for user review. Before OTA, clean build used 35.3% app flash. Simulated rendering and old backup checks passed. Verify both horizontal directions and accented messages on hardware [src/landscape.h, src/pet_render.cpp, src/config_json.cpp, web/, tools/latin_fonts.py, platformio.ini]
 

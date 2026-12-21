@@ -1,8 +1,8 @@
 {
   "target": "domi-t-display-v1",
-  "version": "2.2.0",
-  "size": 1062528,
-  "sha256": "7363138396e55b16100ec31a10d3be3b9f949041c20c8245f9063a5920c287f3",
-  "notes": "Ahora puedes actualizar el clip por Bluetooth. Rocco y tus mensajes se muestran siempre en horizontal.",
-  "signature": "1d3301b9c974b041b1a83ded857bc8667f6523ef9dceba8782ac7af90ec8d67be0b483759000f1ea01819ee09fca223ad8fd90dfd330ee5f3039f231c007f3ab"
+  "version": "2.2.1",
+  "size": 1066352,
+  "sha256": "c114b5094885e20f295b5f8bff7ac9b49e599c497d3e6c62240da98b190dc68f",
+  "notes": "¡Navidad con Rocco! Ahora lleva un gorrito bajo la nieve. Elige Jugar para verlo devolverle una bola de nieve a su nuevo amigo.",
+  "signature": "76b8c8b1e3c55e956e3be2fdcec87df0b23cb391c3aec3f8da82254daf8c300a113cb34b48281f5d803b89a941ceadd52c5d7f059e5f24013323731383f41197"
 }

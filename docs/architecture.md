@@ -24,8 +24,10 @@ flowchart LR
   Latin --> PetDraw
   Latin --> Renderer
   Game <--> NVS[(NVS rocco/state)]
-  Game --> PetDraw[Pet renderer]
-  Tiles[Flash animation tiles] --> PetDraw
+  Game --> PetDraw[Christmas renderer]
+  Source[Read-only Rocco grids] -->|Development machine| Bake[Christmas sprite generator]
+  Bake --> Tiles[Christmas tiles only]
+  Tiles --> PetDraw
   PetDraw --> Sprite
   Mode -->|Messages| Config[playlist]
   Config <--> FS[(LittleFS config.json)]
@@ -55,6 +57,12 @@ On connection the editor fetches `firmware/latest.json` without browser caching.
 
 After confirmation the editor downloads `firmware/firmware.bin?v=<sha256>`, verifies the ESP32 header, size and SHA-256, and serializes the transfer with other GATT operations. Keep the tab open and the clip powered. A disconnect or 30 seconds of inactivity aborts an unfinished write. Reconnect to restart from byte zero or confirm the installed version after reboot. A transfer acknowledgment alone does not confirm a successful boot.
 
+### Rocco edition selection
+
+The firmware determines the edition, independent of the clock. The active edition remains installed until another release replaces it. Follow [the standing preservation rules](../AGENTS.md). The [PlatformIO source filter](https://docs.platformio.org/en/latest/projectconf/sections/env/options/build/build_src_filter.html) in `platformio.ini` excludes the base renderer and all variant directories, then includes only `variants/christmas/`. The shared pet model, controller, display, fonts and storage remain single copies. No other sprite bank or meadow renderer is linked. The previous application slot remains available for OTA recovery.
+
+For another edition, create its own renderer, sprite data and previews, select just its directory, verify the image contents and publish a higher signed version. For the original edition use `build_src_filter = +<*> -<variants/>`. The editor icon stays on the static host. Previews in `assets/` stay out of the application.
+
 ## Hardware (classic T-Display, ESP32-D0WDQ6, 4 MB flash)
 
 | Function | GPIO |
@@ -76,7 +84,9 @@ Panel: ST7789 with native controller dimensions 135×240, offset_x 52, offset_y 
 | `src/fonts.*` | font table (id, label, latin1) |
 | `src/pet.*` | local mode, care menu, clock and NVS checkpoints |
 | `src/pet_model.*` | portable game rules and versioned save codec |
-| `src/pet_render.cpp`, `src/rocco_sprites.h` | meadow, status display, rotation-aware button hints and 4x animation playback |
+| `src/pet_render.cpp`, `src/rocco_sprites.h` | preserved original meadow and sprite bank, excluded from the Christmas build |
+| `src/variants/christmas/render.cpp`, `winter.h`, `play.h` | Christmas renderer, snowy landscape, original panel layout and snowball interaction |
+| `src/variants/christmas/tiles.h`, `sprites.h` | row decoding and precomposed Christmas tiles in flash |
 | `src/player.*` | current message, cycling, preview override, goto/next/prev |
 | `src/renderer.*`, `text_render.*`, `tokens.*` | frame composition, text + text animations, {hora}/{fecha}/{bat}/{dia} |
 | `src/effects.*` | animated backgrounds |
@@ -103,7 +113,7 @@ Empty text is valid. Status polling does not reset the sleep timer. Saves write 
 
 The 4 MiB flash layout in `partitions.csv` splits the former 2,752 KiB app range into app0 (0x10000, 1,344 KiB) and app1 (0x160000, 1,408 KiB). Updates must fit the smaller 1,376,256-byte slot in both directions. The offsets of NVS (pet progress), otadata, `images` (raw subtype 0x40 at 0x2C0000, 15 × 64 KiB), `spiffs` (LittleFS at 0x3B0000, 256 KiB) and coredump are unchanged.
 
-The 2.2.0 build reports 47,560 bytes of static RAM (14.5%) and 1,042,671 bytes of program sections (75.8% of app0) in PlatformIO. The complete `firmware.bin` is 1,062,528 bytes, up 47,104 bytes from the optimized single-slot build. The editor is served separately. Local playback still needs fonts, text layout, effects and the pet renderer. The 3×3 fire cells need an 80×45 heat buffer.
+The Christmas 2.2.1 build reports 47,560 bytes of static RAM (14.5%) and 1,046,223 bytes of program sections (76.0% of app0) in PlatformIO. The signed release contains a 1,066,352-byte application, up 3,824 bytes from 2.2.0. The editor is served separately. Local playback still needs fonts, text layout, effects and the pet renderer. The 3×3 fire cells need an 80×45 heat buffer.
 
 The three compact font arrays total 17,485 bytes. Rocco and the message table share the pixel font. Check `firmware.map` with `python -m esp_idf_size --files` in the PlatformIO environment, excluding uninitialized BSS from flash totals.
 
@@ -210,7 +220,7 @@ Power off (`src/sleep.cpp`): NimBLE shutdown, ST7789 sleep-in, GPIO4 (backlight)
 ## Rocco game
 
 - Boot and wake always show Rocco. A held wake button must be released before input is accepted. Choose “Mensajes” to resume the current playlist entry from its beginning. Explicit BLE navigation or preview also opens Messages. Saving a playlist alone preserves the active mode.
-- The main loop advances the game only in Rocco mode, using unsigned elapsed milliseconds. The game and playlist share one RGB565 canvas. The 128×128 puppy is always beside the status panel. Walking reverses every two seconds. Healthy idle puppies trot for four seconds every fourteen seconds.
+- The main loop advances the game only in Rocco mode, using unsigned elapsed milliseconds. The game and playlist share one RGB565 canvas. The 132×132 play area sits beside the status panel. Walking reverses every two seconds. Healthy idle puppies trot for four seconds every fourteen seconds.
 - Food, joy, energy and health start at 80, 70, 85 and 100 and stay within 0–100. Each active minute costs 2 food, 1 joy and 1 energy (unless napping). Empty food or joy costs 3 health per minute. Food and joy above 25 restore 1 health per minute. There is no permanent loss.
 - “Comer” adds 35 food. “Jugar” adds 35 joy for 8 energy and 4 food. “Pasear” adds 25 joy for 12 energy and 6 food. Both exercise actions require health and food above 25 and at least 12 energy. “Dormir” restores 5 energy every 3 seconds until full. “Despertar” or another care action ends the nap. “Curar” adds 55 health.
 - Short reactions take priority over illness, hunger, sadness and idle movement. A nap displays the night scene. The device sleep timer still applies during play.
@@ -221,9 +231,16 @@ Arduino Preferences stores one unsigned 64-bit value in NVS namespace `rocco`, k
 
 Write after 1.5 s without another care action, every five minutes during play, when leaving Rocco and before shutdown or remote reboot. Unchanged records skip the write. A sudden power loss can discard progress since the last save. A storage failure displays “Sin grabar” and permits play in RAM.
 
-### Pet sprites
-- Edit the pixel grids and layer offsets in `tools/pixelart/rocco_art.py`. Each character sets one pixel, dots preserve the layer below, and index 0 is transparent. No photo files or image generation service are needed.
-- Run `pnpm exec python3 -B tools/pixelart/rocco_sprites.py` with Pillow installed (tested with 12.2.0). The exporter writes all eight animations from the same 32x32 tiles.
+### Christmas sprites and play
+
+- Edit only the new grids and anchors in `tools/pixelart/rocco_christmas.py`. Run `pnpm exec python3 -B tools/pixelart/rocco_christmas.py` before releasing changes to the artwork. The tool imports original pixel grids read-only, bakes a cap into each pose and generates only `src/variants/christmas/sprites.h`. Running with `--check` verifies the committed data without writing. Normal PlatformIO builds use the checked-in header.
+- The bank holds 26 seasonal poses, two new jump frames and one snowman. Each 32×42 tile uses 4-bit palette indices. Every row starts with the transparent left and right margins in two nibbles, or 0xFF for an empty row. The resulting pixels and shared palettes occupy 13,862 bytes. Draw at 3× to fit the hat and at 2× during Play to fit both characters. The original eight animation timings and care rules remain unchanged.
+- A successful Play action lasts 2.8 seconds. The snowman throws a snowball, Rocco jumps to return it with his nose and a heart rises above the snowman's hat. Heal uses the ordinary happy animation. See the [simulated play sequence](../assets/rocco_christmas/play.gif) and [eight states](../assets/rocco_christmas/states.png).
+
+### Original pet sprites
+
+These files are read-only for variants. The original grids and layer offsets live in `tools/pixelart/rocco_art.py`. Each character sets one pixel, dots preserve the layer below, and index 0 is transparent. The original exporter `tools/pixelart/rocco_sprites.py` uses Pillow. Running it overwrites the original assets, so leave it untouched for all editions.
+
 - Outputs: `assets/rocco/` (`rocco.png` for the first idle frame, `rocco_sheet.png`, `rocco_sheet_x8.png`, `gif/<state>.gif`, `preview.html`) and `src/rocco_sprites.h`.
 - Header: `ROCCO_PALETTE[16]` RGB565, frames 4bpp packed (high nibble first, 512 B each), `enum RoccoState`, `ROCCO_ANIMS[]` {frames, count, fps}. 26 frames ≈ 13.3 KB flash. Walk faces right; mirror for left.
 
