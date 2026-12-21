@@ -157,8 +157,8 @@
   }
 
   // ---- upload / gallery ----
-  function encode() {
-    const px = ctx.getImageData(0, 0, W, H).data, buf = new ArrayBuffer(4 + W * H * 2), dv = new DataView(buf);
+  function encode(source=ctx) {
+    const px = source.getImageData(0, 0, W, H).data, buf = new ArrayBuffer(4 + W * H * 2), dv = new DataView(buf);
     dv.setUint16(0, W, true); dv.setUint16(2, H, true);
     for (let i = 0, o = 4; i < px.length; i += 4, o += 2) dv.setUint16(o, ((px[i] & 0xF8) << 8) | ((px[i + 1] & 0xFC) << 3) | (px[i + 2] >> 3), false);
     return buf;
@@ -166,7 +166,7 @@
   async function upload() {
     finishPhoto();
     const name = slug(nameIn.value) || 'dibujo-' + Date.now();
-    if (D.images().includes(name)) return D.toast('Elige otro nombre para conservar la foto actual.', 'err');
+    if (D.postcards.lookup(name) || D.images().includes(name)) return D.toast('Elige otro nombre para conservar la foto actual.', 'err');
     D.photos.set(name, { buffer: encode(), thumb: cv.toDataURL('image/png') });
     nameIn.value = '';
     renderGallery();
@@ -185,11 +185,15 @@
     D.photos.delete(name);
     renderGallery();
   }
+  function galleryImage(name) {
+    const card=D.postcards.lookup(name);
+    return card ? D.postcards.picture(card.scene) : h('div',{class:'ph'},D.icon('image'));
+  }
   function renderGallery() {
     const imgs = D.images();
     gal.replaceChildren(h('h3', {}, `Mis imágenes (${imgs.length})`), imgs.length ? '' : h('p', { class: 'hint' }, 'Todavía no hay imágenes.'),
       h('div', { class: 'gal' }, imgs.map((n) => h('div', { class: 'gitem' },
-        D.photos.get(n)?.thumb ? h('img', { src: D.photos.get(n)?.thumb, alt: n }) : h('div', { class: 'ph' }, D.icon('image')), h('strong', {}, n),
+        D.photos.get(n)?.thumb ? h('img', { src: D.photos.get(n)?.thumb, alt: n }) : galleryImage(n), h('strong', {}, D.postcards.lookup(n)?.name || n),
         h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: () => useBg(n) }, 'Fondo'),
           state.status.images.includes(n) ? h('small', { class: 'hint' }, 'En el clip') : h('button', { class: 'ib', 'aria-label': 'Borrar ' + n, onclick: () => remove(n) }, D.icon('trash')))))));
   }
@@ -249,5 +253,5 @@
     D.on('state', renderGallery);
   }
 
-  D.draw = { mount, useBg };
+  D.draw = { mount, useBg, encode };
 })();

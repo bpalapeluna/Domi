@@ -11,8 +11,12 @@ flowchart LR
   Owner[pnpm release on owner Mac] -->|Signed metadata and application| Git[GitHub push]
   Git -->|Automatic deployment| Host
   Host[HTTPS static host] --> Welcome[Gift scene, letter and controls guide]
-  Welcome -->|Try without clip| Trial[Editor with tab-only drafts and gallery]
+  Welcome -->|Try without clip| Playground[Editor with tab-only drafts and gallery]
   Welcome -->|Connect and choose Domi-Clip| Browser[Connected editor + canvas]
+  Cards[Local postcard collection] -->|Editable draft| Playground
+  Cards -->|Editable draft| Browser
+  Browser -->|Save missing backgrounds| Encode[Photo and postcard RGB565 encoder]
+  Encode --> BLE
   Browser <-->|Web Bluetooth| BLE[NimBLE GATT]
   BLE --> Queue[bounded packet queue]
   Queue --> Loop[main loop commands]
@@ -53,6 +57,8 @@ flowchart LR
 
 - `web/meadow.js` draws the landscape at viewport size. `web/gift.js` draws the title and opens the letter, controls guide and Bluetooth instructions. CSS animates two rows of `web/rocco-sheet.png`, a byte-for-byte copy of the original atlas. The web animation is independent of the installed edition and the pet save. The reduced-motion preference disables motion.
 - `web/main.js`, `editor.js`, `draw.js` and `settings.js` share the active workspace managed by `api.js`. `preview.js` approximates text and motion locally. Only the connected editor requests the real display preview. Imported photos stay in memory until a message references them during a connected save.
+- `web/postcards.js` supplies 16 editable Ideas. `postcard-art.js` and `postcard-scenes.js` draw 15 backgrounds and a thumbnail for the native rotating tree. Captions use the clip's text renderer, including live tokens. The editor checks fixed pixel text against the 240 × 135 display with the longest Spanish day name.
+- Built-in image names use `domi-p1-<scene>`. The gallery can reconstruct thumbnails from these identifiers after a reconnect. A connected save encodes each missing drawing once with the same RGB565 encoder as photos. Each distinct saved drawing uses one of 15 shared slots. Browsing and canceling new drawings use none. The tree uses `bg: "xmas"` and requires no image slot.
 - `web/trial.js` keeps example messages, settings and a separate photo map in this page's memory. Closing the workspace keeps saved examples until reload. Switching between trial and device clears the drawing surface. Trial mode has no Bluetooth operations, update polling, device status, power actions or backup import. A connection always reads the clip's configuration. The user can explicitly export a JSON backup, which excludes pixels.
 - Serve `web/fonts/` with its licenses. The Latin variable WOFF2 files come from `@fontsource-variable/nunito` and `@fontsource-variable/pixelify-sans` 5.3.1 (SIL OFL 1.1). No external font requests or runtime packages are needed.
 

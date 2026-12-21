@@ -19,7 +19,7 @@
 .hd{justify-content:space-between;gap:.8rem;flex-wrap:wrap}
 .hd+.hint{margin-top:.85rem}
 .count{font:800 .95rem Nunito,sans-serif;letter-spacing:0;color:var(--mut);vertical-align:middle}
-.playlist,.ideas,.studio{margin-top:1.5rem}
+.playlist,.studio{margin-top:1.5rem}
 .msg{gap:1rem;padding:1.1rem 0;border-top:2px dashed var(--line)}
 .msg:last-child{padding-bottom:0}
 .open{gap:clamp(14px,2vw,26px);text-align:left;flex:1}
@@ -43,18 +43,16 @@
 @keyframes beat{50%{transform:scale(.87)}}
 @keyframes blink{45%,55%{opacity:.25}}
 @keyframes bob{25%{transform:translateY(-7cqw)}75%{transform:translateY(7cqw)}}
+@keyframes greeting{50%{transform:translateY(1.6cqw)}}
 @keyframes shake{20%,60%{transform:translateX(3cqw)}40%,80%{transform:translateX(-3cqw)}}
 @keyframes type{0%{clip-path:inset(0 100% 0 0)}75%,100%{clip-path:inset(0)}}
 @keyframes slide{0%{transform:translateX(100cqw)}40%,60%{transform:none}100%{transform:translateX(-100cqw)}}
 @keyframes rise{0%{transform:translateY(56cqw)}40%,60%{transform:none}100%{transform:translateY(-56cqw)}}
 @keyframes zoom{0%,100%{transform:scale(.35)}40%,70%{transform:none}}
 @keyframes enter{0%{transform:translateX(-100cqw)}45%,100%{transform:none}}
-.ideas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.55rem 1.25rem}
-.idea{display:grid;gap:.8rem;align-content:start}
-.idea strong{font-weight:850;font-size:.98rem;line-height:1.2}
-.idea .mini,.open .mini{transition:transform .18s,box-shadow .18s}
+.open .mini{transition:transform .18s,box-shadow .18s}
 @media(hover:hover){
-  :is(.open,.idea):hover .mini{transform:translateY(-3px);box-shadow:0 0 0 3px var(--rose),0 4px 0 3px var(--blush)}
+  .open:hover .mini{transform:translateY(-3px);box-shadow:0 0 0 3px var(--rose),0 4px 0 3px var(--blush)}
   .tab:not(.on):hover,.parts button:hover{background:#ffecdb;color:var(--ink)}
 }
 /* Photo import and pixel drawing */
@@ -120,7 +118,6 @@ body:not(.editing) #update{position:fixed;top:1rem;left:0;right:0;width:94%;z-in
   .open{min-width:min(270px,100%)}
   .acts{margin-left:auto}
   .acts .btn{margin-right:0}
-  .ideas{grid-template-columns:repeat(3,minmax(0,1fr))}
   .compose{grid-template-columns:36% minmax(0,1fr)}
   .escroll{padding:1.25rem}
 }
@@ -137,17 +134,14 @@ body:not(.editing) #update{position:fixed;top:1rem;left:0;right:0;width:94%;z-in
   .tab svg{width:21px;height:21px}
   .tab.on{box-shadow:inset 0 4px var(--pink)}
   .view{padding:22px 17px 28px}
-  .playlist,.ideas,.studio{margin-top:1.1rem}
+  .playlist,.studio{margin-top:1.1rem}
   .open{min-width:100%}
   .open .mini{width:40%}
   .acts{margin-left:0;justify-content:end;width:100%;gap:0}
   .acts .btn{font-size:.84rem;padding-inline:.45rem;margin-right:auto;gap:.3rem}
   .meta strong{font-size:1.07rem}
   .meta small{font-size:.83rem}
-  .studio,.ideas{grid-template-columns:repeat(2,minmax(0,1fr))}
   .studio{grid-template-columns:1fr}
-  .ideas{gap:1.4rem 1rem}
-  .idea strong{font-size:.9rem}
   .new,.add-image .btn{flex:1 1 100%}
   #editor{border-radius:0;width:100%;height:100dvh;border:none}
   .ehead{padding-top:calc(.65rem + var(--top))}
@@ -190,4 +184,48 @@ body:not(.editing) #update{position:fixed;top:1rem;left:0;right:0;width:94%;z-in
 }
 @media(max-height:495px) and (max-width:539px){
   .sticky{display:none}
+}
+
+/* The postcard artwork is also the background in message lists and previews. */
+.mini canvas.illustration{opacity:1}
+.mini .pixel-caption{line-height:1.19;padding:1.2cqw 0;white-space:pre}
+.gitem canvas.illustration{width:100%;image-rendering:pixelated;border-radius:8px;box-shadow:0 0 0 3px var(--ink)}
+.album-title{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.album-title .hint{margin-top:.45rem}
+.postmark{position:relative;flex:none;transform:rotate(9deg);margin-right:8px}
+.postmark::before{
+  content:'';position:absolute;top:19px;right:72%;width:85px;height:27px;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='9'%3E%3Cpath fill='none' stroke='%23b37d72' stroke-width='2' d='M0 4.5q8-6 16 0t16 0'/%3E%3C/svg%3E")
+}
+.postmark span{
+  position:relative;display:block;background:#f7afad;padding:7px;
+  mask:linear-gradient(#000 0 0) center/calc(100% - 10px) calc(100% - 10px) no-repeat,
+    radial-gradient(3px at 3px 3px,#0000 85%,#000) -3px -3px/10px 10px
+}
+.postmark img{display:block;width:46px;height:46px;image-rendering:pixelated;background:#ffe1c3;padding:4px}
+.collection{margin-top:1.7rem}
+.collection h3{display:flex;align-items:center;gap:1rem;font-size:1.35rem;margin-bottom:1rem}
+.collection h3::after{content:'';border-top:2px dashed #e6c2ac;flex:1}
+.ideas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.35rem 1.2rem}
+.idea{display:grid;gap:.6rem;text-align:left;align-content:start}
+.idea .mini{border-radius:6px;box-shadow:0 0 0 2px var(--ink),0 4px 0 1px #5b3744;transition:transform .16s,box-shadow .16s}
+.idea .caption{font-size:.93rem;font-weight:820;display:flex;gap:6px;align-items:center;justify-content:space-between}
+.idea .caption svg{flex:none;width:15px;color:var(--rose)}
+@media(hover:hover){
+  .idea:hover .mini{transform:translateY(-4px);box-shadow:0 0 0 2px var(--ink),0 6px 0 1px var(--pink)}
+  .idea:hover .caption{color:var(--rose)}
+}
+.idea:active .mini{transform:translateY(2px);box-shadow:0 0 0 2px var(--ink)}
+@media(max-width:830px){
+  .ideas{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:540px){
+  .album-title h2{font-size:clamp(1.23rem,5.35vw,1.62rem)}
+  .postmark{margin:0;transform:rotate(8deg) scale(.82);transform-origin:right center}
+  .postmark::before{display:none}
+  .ideas{gap:.95rem .9rem}
+  .collection{margin-top:1.35rem}
+  .collection h3{font-size:1.15rem;margin-bottom:.8rem}
+  .idea .caption{font-size:.83rem;line-height:1.2}
+  .idea .caption svg{display:none}
 }

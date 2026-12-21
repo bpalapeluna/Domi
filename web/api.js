@@ -118,11 +118,10 @@ const D = { state: { config: null, status: {}, fonts: [], online: false, trial: 
     const label = D.$('#transfer');
     for (const name of names) {
       if (state.status.images.includes(name)) continue;
-      const photo = D.photos.get(name);
-      if (!photo) throw Error('Falta la imagen «' + name + '». Añádela en Dibujar.');
+      const buffer = D.photos.get(name)?.buffer ?? await D.postcards.encode(name);
       label.hidden = false;
-      await session.upload(name, photo.buffer, percent => {
-        label.textContent = 'Enviando ' + name + ' · ' + percent + '%';
+      await session.upload(name, buffer, percent => {
+        label.textContent = 'Enviando ' + (D.postcards.lookup(name)?.name || name) + ' · ' + percent + '%';
       });
       state.status.images.push(name);
     }
@@ -140,7 +139,7 @@ const D = { state: { config: null, status: {}, fonts: [], online: false, trial: 
       if (new Set([...state.status.images, ...names]).size > 15)
         throw Error('No hay espacio para otra foto. Guarda primero la lista con un fondo menos.');
       const unused = state.status.images.filter(n => !names.includes(n));
-      if (unused.length && !await D.ask('Al guardar se borrarán del clip los fondos sin uso (' + unused.join(', ') + '). ¿Continuar?', 'Guardar', true)) return false;
+      if (unused.length && !await D.ask('Al guardar se borrarán del clip los fondos sin uso (' + unused.map(n=>D.postcards.lookup(n)?.name || n).join(', ') + '). ¿Continuar?', 'Guardar', true)) return false;
       if (session !== clip) return false;
       document.body.classList.add('sending');
       await transfer(session, names);

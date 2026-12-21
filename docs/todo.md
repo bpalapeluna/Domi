@@ -1,6 +1,6 @@
 # TODO
 
-[WIP] high: Domi's gift page and editor are ready for owner review. Check the letter in Rocco's voice and the mobile controls. The local trial is isolated from the live playlist. Verify pairing, photo saving and the on-device preview on the physical clip after deployment [web/index.html, web/gift.js, web/trial.js, web/editor.js, test/gift.test.cjs]
+[WIP] high: Await owner review of the illustrated album with only the cherry postcard replaced by Rocco's high five. Confirm the full gift, letter, pairing, caption placement and photo display on the physical clip. Browser checks covered 11 viewport sizes, separate trial storage and all postcard transfers via simulated GATT [web/postcards.js, web/postcard-scenes.js, web/preview.js, web/editor.js, web/api.js, test/postcards.test.cjs]
 
 [] high: Rocco 2.2.4 signed locally. All 47 release tests passed, including recovery, accidental wakes and quiet time in Messages. On the T-Display verify the old save, an immediate care restart, a short wake tap and an overnight sleep. Compare the internal clock and sleep current with the prior build. Await owner confirmation [src/rocco_runtime.*, src/rocco_storage.*, src/sleep.cpp, test/rocco_runtime.test.cjs, web/firmware/]
 

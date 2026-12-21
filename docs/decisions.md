@@ -1,5 +1,10 @@
 # Decisions
 
+## 2026-12-21 — Illustrated messages in Ideas
+- Use the clip's supported image background with an independent, editable text layer. A web-only illustration would disappear when saved. Flattening captions into the drawing would prevent changes and stop the time, date and battery fields from updating.
+- Render art locally on a pixel grid, using the original Rocco sheet read-only. Keep built-in backgrounds separate from the user's photo map. Use stable, versioned names to reuse an existing slot and reconstruct the preview after reconnect or backup import. Change the version if the drawing changes.
+- Browsing, opening and discarding a new illustration should not transfer pixels. Save via the existing photo encoder and slot checks. The rotating holiday tree remains a native effect.
+
 ## 2026-12-21 — A gift that can open without a clip
 - Keep the static editor, real GATT transport, firmware and original pixel art. Draw a responsive landscape in browser coordinates and reuse the idle and happy frames directly from a copy of the original sprite sheet. A fixed illustration would lose the edges or crowd the controls on a phone.
 - Make the letter and local trial available without Bluetooth. Keep trial edits and photos in a separate, temporary workspace. Only an explicit connection can initiate device discovery. A local draft must never replace a real playlist on connection or trigger an update check.

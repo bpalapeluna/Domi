@@ -12,14 +12,15 @@
   const ACCENTS = /[áéíóúüñÁÉÍÓÚÜÑ¿¡]/;
   const HEX = /^#[0-9a-f]{6}$/i;
 
-  let returnTo, active, draft, idx, ov, body, prevBox, info, stat, dirty, scroller;
+  let returnTo, active, draft, idx, ov, body, prevBox, info, stat, dirty, scroller, previewed;
   const dbPreview = D.debounce(async () => {
     if (ov.hidden || state.trial || !state.online || D.saving || D.bytes(draft.text)>200) return;
-    if (draft.bg === 'image' && D.photos.has(draft.image) && !state.status.images.includes(draft.image)) {
-      stat.textContent = 'La foto se enviará al guardar.';
+    if (draft.bg === 'image' && (D.photos.has(draft.image) || D.postcards.lookup(draft.image)) && !state.status.images.includes(draft.image)) {
+      stat.textContent = D.postcards.lookup(draft.image) ? 'La ilustración se enviará al guardar.' : 'La foto se enviará al guardar.';
       return;
     }
     const current = draft;
+    previewed = true;
     const r = await D.api('preview', draft, { quiet: true });
     if (draft !== current || ov.hidden) return;
     stat.textContent = r ? 'Mostrándose en el clip' : 'Sin vista previa en el clip: ' + D.lastError;
@@ -29,8 +30,10 @@
     if (edit) dirty = true;
     prevBox.replaceChildren(D.mini(draft,true));
     const n = D.bytes(draft.text), font = state.fonts.find((f) => f.id === draft.font);
+    const warning = D.postcards.captionWarning(draft);
     info.replaceChildren(...[
       h('span', { class: 'cnt' + (n > 200 ? ' bad' : '') }, `${n}/200 bytes`),
+      warning ? h('span', {class:'warn'}, warning) : null,
       font && !font.latin1 && ACCENTS.test(draft.text) ? h('span', { class: 'warn' }, 'Esta letra no tiene acentos ni ñ: saldrán sin ellos') : null,
       font?.latin1 && /[^\u0000-\u00ff]/u.test(D.stripEmoji(draft.text)) ? h('span', { class: 'warn' }, 'Algunos caracteres quedan fuera de Latin-1 y no se verán en el clip.') : null,
       D.stripEmoji(draft.text) !== draft.text.trim() ? h('span', { class: 'warn' }, 'Los emoji no se ven en el clip') : null].filter(Boolean));
@@ -100,12 +103,14 @@
   }
 
   function backgroundFields(d) {
-    const images=D.images(), bgGrad=d.bg==='gradient_h'||d.bg==='gradient_v';
+    const images=D.images();
+    if (D.postcards.lookup(d.image) && !images.includes(d.image)) images.unshift(d.image);
+    const bgGrad=d.bg==='gradient_h'||d.bg==='gradient_v';
     return [
       section('Fondo', chips('bg', 'Fondo', BGS, 'grid'),
         d.bg === 'image' ? field('Imagen', images.length
           ? h('select', { 'aria-label': 'Imagen de fondo', value: d.image, onchange: (e) => set('image', e.target.value) },
-            h('option', { value: '' }, '— elige una —'), images.map((n) => h('option', { value: n }, n)))
+            h('option', { value: '' }, '— elige una —'), images.map((n) => h('option', { value: n }, D.postcards.lookup(n)?.name || n)))
           : h('p', { class: 'hint' }, 'Aún no tienes imágenes. Crea una en la pestaña Dibujar.')) : null,
         ['solid', 'gradient_h', 'gradient_v', 'hearts', 'confetti', 'stars', 'snow', 'bubbles', 'matrix', 'xmas'].includes(d.bg) ? color('bgColor', 'Color de fondo') : null,
         bgGrad ? color('bgColor2', 'Segundo color de fondo') : null),
@@ -141,15 +146,15 @@
     scroller.scrollTop = top;
   }
 
-  function close(show=state.config.current) {
+  function close(show) {
     ov.hidden = true;
     D.$('#desk').inert=false;
     D.$('#update').inert=false;
     document.body.classList.remove('noscroll');
     const target = returnTo.isConnected ? returnTo : D.$('.tab.on');
     target.focus({preventScroll:true});
-    if (state.online)
-      D.api('action', {cmd:'goto',i:Math.min(show,state.config.messages.length-1)},{quiet:true});
+    if (state.online && (previewed || show!==undefined))
+      D.api('action', {cmd:'goto',i:Math.min(show ?? state.config.current,state.config.messages.length-1)},{quiet:true});
   }
 
   async function exit() {
@@ -174,7 +179,7 @@
   function open(i, msg) {
     const cfg = state.config;
     if (i >= cfg.messages.length && cfg.messages.length >= 20) return D.toast('Máximo 20 mensajes: borra alguno primero', 'err');
-    idx = i; dirty = false; active=0; returnTo=document.activeElement;
+    idx = i; dirty = false; previewed=false; active=0; returnTo=document.activeElement;
     draft = D.newMessage(D.clone(msg || cfg.messages[i] || {}));
     ['color', 'color2', 'outlineColor', 'bgColor', 'bgColor2'].forEach((k) => { if (!HEX.test(draft[k])) draft[k] = '#FFFFFF'; });
     if (state.fonts.length && !state.fonts.some((f) => f.id === draft.font)) draft.font = state.fonts[0].id;
