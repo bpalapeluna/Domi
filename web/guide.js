@@ -13,8 +13,8 @@
       'Toca <b>abajo</b> para elegir «Jugar» y <b>arriba</b> para confirmar. También puedes darle comida o ponerlo a dormir. Si invertiste la pantalla en «Ajustes», sigue las flechas de Rocco.'],
     ['messages','Tus mensajes',
       'Toca <b>abajo</b> hasta ver «Mensajes» y confirma <b>arriba</b>. Ahora, cada toque abajo pasa a la siguiente postal. Toca arriba para volver con Rocco.'],
-    ['velcro','Cámbialo de lado',
-      'Quítate el clip y separa <b>solo el velcro negro</b>. Gira la pinza metálica <b>180°</b> y une las tiras. La pantalla y la batería se quedan juntas. No necesitas cambiar nada en la web.'],
+    ['velcro','Cambia el clip de lado',
+      'Quítate el clip y separa <b>solo el velcro negro</b>. Gira la pinza metálica <b>180°</b>, alinea las tiras y únelas. La pantalla y la batería se quedan juntas. No necesitas cambiar nada en la web.'],
     ['wear','Póntelo en el pelo',
       'Aprieta el <b>extremo corto de la pinza</b> para abrirla. Desliza un mechón entre los dientes y suéltala despacio, con la pantalla hacia afuera. Para quitarla, vuelve a apretar ese extremo.'],
     ['charge','Apaga y carga el clip',
@@ -39,8 +39,9 @@
 
   /** A browser can decline muted playback. Leave the play control and poster available. */
   function start() {
+    const source=film.src;
     film.play().catch(error=>{
-      if(error.name==='AbortError') return; // Step changed while the old clip was loading.
+      if(source!==film.src || !guide.open || error.name==='AbortError') return; // Step changed while the old clip was loading.
       if(error.name!=='NotAllowedError') fail.hidden=false;
       playback();
     });
