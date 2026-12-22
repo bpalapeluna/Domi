@@ -18,6 +18,7 @@
       button.tabIndex = active ? 0 : -1;
     }
     if (id==='ideas') D.postcards.refresh();
+    D.emit('tab',id);
     window.scrollTo(0, 0);
   }
 

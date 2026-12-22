@@ -1,6 +1,6 @@
 # TODO
 
-[WIP] high: Await owner review of Domi's seven first-visit videos and four Christmas cards. Check the QR on paper, the clamp turn on the gift and discovery on a compatible phone. Local Chrome and WebKit checks covered playback, seeking, dismissal and replay. The PDF QR resolves to the gift URL. [web/guide.*, tools/guide/, output/pdf/, test/guide.test.cjs]
+[WIP] high: Await owner review of six first-visit videos, the four-step editor tour and revised Christmas cards. Check the printed QR, clamp orientation and Bluetooth on the gift. Local checks covered 65 tests, 11 layouts, playback in Chrome and WebKit, simulated GATT with cancellation, retry and editor replay. [tools/guide/, web/guide.*, web/api.js, web/tour.js, test/guide.test.cjs, output/pdf/]
 
 [] high: Await owner review of 2.2.5 with battery and rainy afternoon as the only initial messages. Confirm the clean USB boot, real percentage and persistence after editing on hardware. Verified 56 tests, Chrome pixels, interrupted initialization and separate USB and OTA images locally [src/config_store.cpp, src/config_defaults.cpp, src/factory_images.cpp, web/trial.js, test/gift.test.cjs, test/factory_images.test.cjs]
 

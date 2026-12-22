@@ -1,5 +1,10 @@
 # Decisions
 
+## 2026-12-22 — Guided connection and editing
+- Show the button travel, contact time and release with an articulated fingertip in the offline render. Use a profile on each side of the head to explain why the clamp moves independently of the display. Remove the separate fastening lesson.
+- Share one explicit [device request](https://developer.chrome.com/docs/capabilities/bluetooth) between the final step and ordinary pairing. Keep errors in the initiating dialog for retry. Offer a link to resume on a compatible browser if discovery is unavailable. Keep the local examples independent.
+- Start an inline walkthrough only after the session has loaded successfully. Reuse the real tab navigation and track completion separately from the film guide. Never send changes or open a draft on behalf of the viewer.
+
 ## 2026-12-22 — First visit and physical clip instructions
 - Keep the current gift, letter and editor. Show the existing help dialog automatically until dismissed in this browser. Store one local flag and make every chapter available again from the question mark. No identity, Bluetooth or account is needed to watch.
 - Render the 3D scenes offline from an editable model using the owner's photos as visual references. Ship only a poster and a short silent H.264 file per step. Load the selected step on demand. Keep the written directions available when motion is disabled or media fails. This avoids WebGL requirements on the recipient's phone and keeps the photos private.

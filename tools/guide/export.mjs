@@ -39,7 +39,7 @@ await studio(html,async page=>{
   mkdirSync(output,{recursive:true});
   for(const name of selected.length?selected:Object.keys(timings)) {
     if(!process.env.STILLS) await exportFilm(page,name);
-    else for(const time of [0,timings[name][1],timings[name][0]-.1,...(name==='velcro'?[4.5,5.7,7.1]:name==='wear'?[3,3.7]:[])])
+    else for(const time of [0,timings[name][1],timings[name][0]-.1,...(name==='velcro'?[.5,2.9,4.2,6.8,8.2,9.5,10.7,12.1,14.2]:name==='messages'?[.68,.98,1.3,6.19]:[])])
       writeFileSync(process.env.STILLS+'/'+name+time+'.jpg',await frame(page,name,time,true));
   }
 });

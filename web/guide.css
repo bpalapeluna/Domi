@@ -69,3 +69,38 @@
   .guide-actions{margin-top:.65rem}
   #film{max-height:31dvh}
 }
+#guide-notice:not(:empty){margin:.65rem 0 0;font-weight:800;color:var(--rose);font-size:.95rem}
+#guide-notice,#notice{overflow-wrap:anywhere;user-select:text}
+/* Keep the real tab and its content visible while reading the tip. */
+@media(min-width:741px){
+  #desk:has(#tour:not([hidden])) .tab.on::after{
+    content:"";position:absolute;bottom:-12px;left:calc(50% - 10px);height:18px;width:18px;
+    transform:rotate(45deg);background:#ffe9a9;border-left:2px solid var(--ink);border-top:2px solid var(--ink)
+  }
+}
+#tour{
+  position:relative;display:flex;align-items:center;justify-content:space-between;gap:1.5rem;
+  padding:1.25rem 3.5rem 1.35rem clamp(20px,4vw,40px);background:#ffe9a9;border-bottom:2px dashed #b58458
+}
+#tour-step{font:700 1.04rem var(--pixel);color:#8c3349;margin-right:.45rem;white-space:nowrap}
+#tour-title{display:inline;font-size:1.32rem;text-wrap:balance}
+#tour-tip{margin-top:.4rem;line-height:1.4;max-width:61ch;text-wrap:pretty}
+#tour-tip b{font-weight:900;color:#782844}
+#tour-close{position:absolute;right:.35rem;top:.35rem}
+.tour-actions{display:flex;align-items:center;justify-content:flex-end;gap:1.25rem;flex:none}
+#tour-back,#tour-start{min-height:44px;font-weight:850}
+#tour-start{display:block;margin:0 auto 1rem;color:var(--rose);text-decoration:underline;text-underline-offset:4px}
+@media(max-width:790px){
+  #tour{display:block;padding:1rem clamp(16px,4vw,28px)}
+  #tour>div:first-child{padding-right:1.7rem}
+  #tour-tip{margin-right:-1.7rem;font-size:.95rem}
+  #tour-title{font-size:1.15rem}
+  #tour-close{top:.25rem;right:.12rem}
+  .tour-actions{margin-top:.5rem}
+}
+@media(max-width:350px){
+  #tour{padding:.9rem .8rem}
+  .tour-actions{gap:.7rem}
+  #tour-step{font-size:.92rem}
+  #tour-title{font-size:1.05rem}
+}

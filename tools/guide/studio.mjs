@@ -1,6 +1,8 @@
-/** Offline studio. Render the rigid 3D assembly, then project button cues onto the frame. */
+/** Offline studio. Render the rigid 3D assembly, hand and portrait at the same scale. */
 import * as T from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {finger} from './finger.mjs';
+import {portrait} from './portrait.mjs';
 import {build,group} from './model.mjs';
 import {position,timings} from './motion.mjs';
 
@@ -14,9 +16,10 @@ const frame=context(width,height), panel=context(480,270);
 const texture=new T.CanvasTexture(panel.canvas);
 texture.colorSpace=T.SRGBColorSpace;
 texture.anisotropy=4;
-const scene=new T.Scene(), camera=new T.OrthographicCamera(-50,50,30,-30,1,480);
-camera.position.z=190;
+const scene=new T.Scene(), camera=new T.OrthographicCamera(-50,50,30,-30,1,700);
+camera.position.z=300;
 const rig=group(scene), model=build(rig,texture);
+const poseHand=finger(rig), poseHead=portrait(scene);
 const renderer=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true});
 renderer.setSize(width,height);
 renderer.shadowMap.enabled=true;
@@ -73,7 +76,15 @@ function screen({screen:key,play:time}) {
   c.imageSmoothingEnabled=false;
   c.fillStyle='#11141e';
   c.fillRect(0,0,480,270);
-  if(cards[key]) {
+  if(key==='Domi') {
+    c.fillStyle='#ffe2d2'; c.fillRect(0,0,480,270);
+    words('Domi',185,160,'#642748');
+    c.fillStyle='#ee4a63';
+    for(const [i,w] of [3,4,4,3,2,1].entries()) {
+      c.fillRect(240-w*8,20+i*8,w*16,8);
+      if(i<1) { c.fillStyle='#ffe2d2';c.fillRect(232,20+i*8,16,8); c.fillStyle='#ee4a63'; }
+    }
+  } else if(cards[key]) {
     c.drawImage(cards[key],0,0,480,270);
     if(key==='battery') words('85%',153,76,'#183c3a');
     else words('En mi mundo',49,48,'#fff2c8');
@@ -110,43 +121,54 @@ function project(part,x=0,y=0,z=0) {
   return [(1+p.x)*width/2,(1-p.y)*height/2];
 }
 
-function ring({target,progress}) {
-  const [x,y]=project(target);
-  const arc=(r,size,color,part=1)=>{
-    frame.lineWidth=size;frame.strokeStyle=color;
-    frame.beginPath();frame.arc(x,y,r,-Math.PI/2,(part*2-.5)*Math.PI);frame.stroke();
-  };
-  arc(51,15,'#412844');arc(51,8,'#fff9e4');arc(51,9,'#ff4871',progress);
-  arc(42,4,'#ff4871');
-}
-
-function pinch() {
-  for(const [part,x,z,sign] of [[model.hinge,6,-3.4,1],[model.clip,30,-1.5,-1]]) {
-    const [a,b]=project(part,x,0,z);
-    frame.save();frame.translate(a,b-sign*14);frame.scale(1,sign);
-    frame.beginPath();
-    for(const [u,v] of [[0,0],[26,-26],[10,-26],[10,-52],[-10,-52],[-10,-26],[-26,-26]]) frame.lineTo(u,v);
-    frame.closePath();frame.lineWidth=7;frame.strokeStyle='#452d44';frame.stroke();
-    frame.fillStyle='#ff8098';frame.fill();frame.restore();
+/** Magnify the same live pixels so the upside-down name reads even on a phone. */
+function detail({profile,wrong,approach}) {
+  if(approach>.01) return;
+  const [x,y]=project(rig,-5.13,0,3.32);
+  const tx=560+profile*314,ty=221;
+  frame.save();
+  frame.strokeStyle='#40283f';frame.lineWidth=6;
+  frame.beginPath();frame.moveTo(x+profile*(26*width*camera.zoom/100),y);frame.lineTo(tx-profile*182,y);
+  frame.lineTo(tx,ty);frame.stroke();
+  frame.translate(tx,ty);
+  frame.fillStyle='#40283f';
+  frame.beginPath();frame.roundRect(-160,-98,320,196,24);frame.fill();
+  frame.rotate(wrong?Math.PI:0);
+  frame.drawImage(panel.canvas,-144,-81,288,162);
+  frame.rotate(wrong?-Math.PI:0);
+  frame.translate(128,87);
+  frame.beginPath();frame.arc(0,0,39,0,2*Math.PI);
+  frame.fillStyle=wrong?'#bf2844':'#207452';frame.fill();
+  frame.strokeStyle='#fff8e8';frame.stroke();frame.lineCap='round';frame.lineWidth=10;
+  frame.beginPath();
+  if(wrong) {
+    frame.moveTo(-13,-13);frame.lineTo(13,13);frame.moveTo(13,-13);frame.lineTo(-13,13);
+  } else {
+    frame.moveTo(-17,1);frame.lineTo(-4,13);frame.lineTo(18,-13);
   }
+  frame.stroke();frame.restore();
 }
 
-function label(text) {
+function label(text,hold) {
   frame.font='850 41px Nunito';
   const w=frame.measureText(text).width+66;
   frame.fillStyle='#40283f'; frame.beginPath();frame.roundRect((width-w)/2,568,w,79,24);frame.fill();
+  if(hold!=null) {
+    frame.fillStyle='#916579';frame.fillRect((width-w)/2+27,632,w-54,7);
+    frame.fillStyle='#ffbf6a';frame.fillRect((width-w)/2+27,632,(w-54)*hold,7);
+  }
   frame.fillStyle='#fff8e8'; frame.textAlign='center'; frame.fillText(text,width/2,622);
 }
 
 export function render(name,t,still=false) {
   const view=position(model,rig,camera,name,t);
+  poseHead(view); poseHand(view);
   screen(view);
   renderer.render(scene,camera);
   sky();
   frame.drawImage(renderer.domElement,0,0);
-  if(view.target) ring(view);
-  if(view.press) pinch();
-  label(view.cue);
+  if(view.profile) detail(view);
+  label(view.cue,view.hold);
   return frame.canvas.toDataURL('image/jpeg',still ? .95 : .975).split(',')[1];
 }
 export {timings};
@@ -154,6 +176,7 @@ export {timings};
 /** Print without a video caption or backdrop, keeping the full render resolution. */
 export function illustration(step,time) {
   const view=position(model,rig,camera,step,time);
+  poseHead(view); poseHand(view);
   screen(view);
   renderer.render(scene,camera);
   return renderer.domElement.toDataURL('image/png');

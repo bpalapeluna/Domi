@@ -40,7 +40,7 @@ async function compose({qr,dog,url}) {
   ink.shine(22,11);
   ink.shine(62,10);
   $('.buttons img').src=studio.illustration('wake',3);
-  $('.flip img').src=studio.illustration('velcro',2.9);
+  $('.flip img').src=studio.illustration('velcro',8.1);
   $('.url').textContent=new URL(url).host;
   $('.code').innerHTML=qr;
   for(const a of document.querySelectorAll('a')) a.href=url;

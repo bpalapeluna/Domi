@@ -1,7 +1,7 @@
 /** Seconds and degrees. Only the clamp moves relative to the battery during a flip. */
 export const timings = {
-  wake:[5,1.1], care:[6,2.4], messages:[8,3], velcro:[9,2.8],
-  wear:[5,2.1], charge:[7,5.35], bluetooth:[5,1.28],
+  wake:[5,1.56], care:[6,.9], messages:[10,4.24], velcro:[17,15.7],
+  charge:[7,1.78], bluetooth:[5,1.28],
 };
 function ease(value) {
   const n=Math.max(0,Math.min(1,value));
@@ -31,30 +31,36 @@ function care(t) {
 
 function messages(t) {
   const menu=['Comer','Jugar','Pasear','Dormir','Curar','Mensajes'];
-  const taps=[...Array.from({length:5},(_,i)=>tap('bottom',.35+i*.49)),
-    tap('top',3.16),tap('bottom',4.87),tap('top',6.56)];
+  const taps=[...Array.from({length:5},(_,i)=>tap('bottom',.6+i*.61)),
+    tap('top',4.15),tap('bottom',6.1),tap('top',8.35)];
   const i=taps.filter(({at,length})=>t>=at+length).length;
-  const cue=i<5?'Abajo · Busca Mensajes':i===5?'Arriba · Confirma':
-    i===6?'Abajo · Siguiente':i===7?'Arriba · Vuelve a Rocco':'¡Aquí estoy!';
+  const cue=t<3.55?'Abajo · Busca Mensajes':t<4.75?'Arriba · Confirma':
+    t<6.7?'Abajo · Siguiente':t<8.95?'Arriba · Vuelve a Rocco':'¡Aquí estoy!';
   return {rx:4,ry:3-7*between(t,2,7), width:66, taps, cue,
     screen:menu[i]||['battery','reading','Comer'][i-6]};
 }
 
-function velcro(t) {
-  const side=envelope(t,.25,1.72,7.17,8.8);
-  const lift=envelope(t,1.75,2.98,5.91,7.16);
-  const turn=between(t,3.36,5.64);
-  const cue=t<1.6?'Mira la parte de atrás':t<3.2?'Separa el velcro':
-    t<5.75?'Gira solo la pinza · 180°':t<7.44?'Junta las tiras negras':'La pantalla sigue derecha';
-  return {rx:7+114*side,ry:-9+side*11,width:79+side*17+lift*14,cy:side*8.5+lift*3.4,
-    cx:-3+side*2-turn*7,lift:lift*14,turn:180*turn,screen:'Comer',cue};
+/** Two profile views frame a close-up of the same assembly. Never mirror the display. */
+function profile(t) {
+  const first=t<2.3, wrong=!first && t<5;
+  const side=first?1:-1;
+  const push=first?between(t,.45,2.2):wrong?between(t,2.4,4.2):1-between(t,14.5,16.4);
+  return {profile:side,wrong,rx:0,ry:0,rz:wrong?180:0,turn:t>=14?180:0,
+    approach:t>=14?1-between(t,14,14.85):0,
+    width:416-116*push,screen:'Domi',cue:first?'¿Quieres cambiar de lado?':
+      wrong?'Si giras todo, queda al revés':'Así se lee bien en ambos lados'};
 }
 
-function wear(t) {
-  const jaw=envelope(t,.75,1.63,3.23,4.1);
-  return {rx:89+35*between(t,.3,3.4),ry:-9, width:90,cy:10+2*jaw,
-    jaw:jaw*20+between(t,3.8,4.2)*2.6,press:t<2.2,lock:between(t,1.25,2.68),screen:'Comer',
-    cue:t<1.62?'Aprieta el extremo corto':t<3.2?'Coloca un mechón':'Suelta la pinza'};
+function velcro(t) {
+  if(t<5 || t>=14) return profile(t);
+  const time=t-5;
+  const side=envelope(time,.25,1.72,7.17,8.8);
+  const lift=envelope(time,1.75,2.98,5.91,7.16);
+  const turn=between(time,3.36,5.64);
+  const cue=time<1.6?'Deja la pantalla derecha':time<3.2?'Separa el velcro negro':
+    time<5.75?'Gira solo la pinza · 180°':time<7.44?'Vuelve a unir el velcro':'¡Lista para cambiar de lado!';
+  return {rx:7+114*side,ry:-9+side*11,width:79+side*17+lift*14,cy:side*8.5+lift*3.4,
+    cx:-3+side*2-turn*7,lift:lift*14,turn:180*turn,screen:'Domi',cue};
 }
 
 function charge(t) {
@@ -71,32 +77,44 @@ function bluetooth(t) {
     cue:t<1.74?'Abajo · Mantén 1 s':'Elige Domi-Clip en la web'};
 }
 
-const stories={wake,care,messages,velcro,wear,charge,bluetooth};
+const stories={wake,care,messages,velcro,charge,bluetooth};
 
-/** Animate real button travel and the lever around its hinge. */
+/** Leave the finger just above the switch between rapid taps. */
+function gesture(model,view,t) {
+  const taps=view.taps||[];
+  for(const key of ['top','bottom']) model[key].position.z=1.98;
+  const gap=(a,b)=>a && b && a.key===b.key ? b.at-a.at-a.length : Infinity;
+  for(const [i,tap] of taps.entries()) {
+    const {key,at,length}=tap;
+    const elapsed=t-at;
+    const distance=Math.max(-elapsed,elapsed-length,0);
+    const interval=elapsed<0?gap(taps[i-1],tap):gap(tap,taps[i+1]);
+    const repeat=interval<.5;
+    const transit=repeat ? .155 : .39;
+    if(distance>(repeat ? interval/2+1e-6 : transit)) continue;
+    const press=envelope(elapsed,-.03,.04,length-.03,length+.04);
+    const rise=between(distance,.03,transit);
+    model[key].position.z-=.46*press;
+    view.finger={key,press,lift:rise*(repeat?4:11),reach:rise*(repeat?8.4:27)};
+    if(length>=1 && elapsed<=length) view.hold=Math.min(1,Math.max(0,elapsed/length));
+    return;
+  }
+}
+
+/** Pose the board, fastener and fingertip in millimetres. */
 export function position(model,rig,camera,name,t) {
   const view=stories[name](t);
-  const {rx,ry,width,cx=0,cy=0,lift=0,turn=0,jaw=0,cable,taps=[]}=view;
+  const {rx,ry,rz=0,width,cx=0,cy=0,lift=0,turn=0,cable,profile,approach=0}=view;
   const radians=Math.PI/180;
-  rig.rotation.set(rx*radians,ry*radians,0,'YXZ');
+  rig.rotation.set(rx*radians,ry*radians,rz*radians,'YXZ');
   rig.position.set(-cx,2.2-cy,0);
+  if(profile) rig.position.set(-profile*(31+65*approach),18+approach*32,40*approach);
   model.clip.position.z=-12.5-lift;
   model.clip.rotation.z=turn*radians;
-  model.hinge.rotation.y=-jaw*radians;
-  model.hair.visible=name==='wear';
-  model.hair.position.set(-9-(1-(view.lock||0))*64,0,-15.65-jaw*.158);
-  model.hair.scale.z=.56+jaw*.082;
   model.cable.visible=cable!==undefined;
   model.cable.position.x=22.2+72*(cable||0);
   camera.zoom=100/width;
   camera.updateProjectionMatrix();
-  for(const key of ['top','bottom']) model[key].position.z=1.98;
-  for(const {key,at,length} of taps) {
-    const elapsed=t-at;
-    if(elapsed<-.29 || elapsed>length+.22) continue;
-    model[key].position.z-=.46*envelope(elapsed,-.07,.03,length-.04,length+.06);
-    view.target=model[key];
-    view.progress=Math.min(1,Math.max(0,elapsed/length));
-  }
+  gesture(model,view,t);
   return view;
 }

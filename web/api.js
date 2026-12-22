@@ -4,7 +4,7 @@ const D = { state: { config: null, status: {}, fonts: [], online: false, trial: 
   const { state } = D;
   D.$ = (s, r = document) => r.querySelector(s);
   D.on = (e, f) => (D.ev[e] ||= []).push(f);
-  D.emit = (e) => (D.ev[e] || []).forEach((f) => f());
+  D.emit = (e, value) => (D.ev[e] || []).forEach((f) => f(value));
   D.clone = (o) => JSON.parse(JSON.stringify(o));
   /** Older devices and backups may supply an unsupported display rotation. */
   D.landscapeConfig = (cfg) => ({ ...cfg, rotation: cfg.rotation === 3 ? 3 : 1 });
@@ -170,13 +170,15 @@ const D = { state: { config: null, status: {}, fonts: [], online: false, trial: 
     D.emit('status');
   };
 
-  async function connect() {
-    const button = D.$('#retry');
-    if (state.trial || state.online || clip || button.disabled || D.updating || D.saving) return;
+  /** Both dialogs request a device directly from the initiating click. */
+  D.connect = async (button, notice) => {
+    if (D.connecting || state.trial || state.online || clip || button.disabled || D.updating || D.saving) return;
+    const label = button.textContent;
+    const origin = button.closest('dialog');
     D.connecting = true;
     button.disabled = true;
     button.textContent = 'Buscando tu clip…';
-    D.$('#notice').textContent = '';
+    notice.textContent = '';
     let session;
     try {
       session = await ClipBLE.connect(() => {
@@ -193,20 +195,31 @@ const D = { state: { config: null, status: {}, fonts: [], online: false, trial: 
       Object.assign(state, {config:D.landscapeConfig({...result.config,tz}),status:result.status,fonts:result.fonts});
       state.online = true;
       D.workspace(true);
-      D.emit('online');
+      D.emit('online', origin.id === 'guide');
     } catch (error) {
       clip?.close();
       disconnected();
       report(error, true);
-      const message = error.name === 'NotFoundError' ? 'No elegiste ningún clip. Mantén presionado Elegir y vuelve a intentarlo.' : D.lastError;
-      D.$('#notice').textContent = message;
-      if (!D.$('#pairing').open) D.toast(message, 'err');
+      const message = error.name === 'NotFoundError' ? 'No elegiste un clip. Si no aparece, mantén presionado el botón de abajo un segundo y vuelve a intentar.' : D.lastError;
+      notice.textContent = message;
+      if (!origin.open) D.toast(message, 'err');
     } finally {
       D.connecting = false;
       button.disabled = false;
-      button.textContent = 'Conectar por Bluetooth';
+      button.textContent = label;
     }
-  }
+  };
+
+  /** A copied link resumes at the connection step, with no discovery on page load. */
+  D.copyLink = async notice => {
+    const link = location.origin + location.pathname + '#conectar';
+    try {
+      await navigator.clipboard.writeText(link);
+      notice.textContent = 'Enlace copiado. Ábrelo en Chrome para conectar tu clip.';
+    } catch {
+      notice.textContent = 'Copia este enlace y ábrelo en Chrome en un dispositivo compatible. ' + link;
+    }
+  };
 
   D.start = () => {
     const button = D.$('#retry');
@@ -214,11 +227,11 @@ const D = { state: { config: null, status: {}, fonts: [], online: false, trial: 
     if (!window.isSecureContext || !navigator.bluetooth?.requestDevice) {
       D.$('#notice').textContent = !window.isSecureContext ? 'Abre esta página con HTTPS para usar Bluetooth.'
         : 'Este navegador no admite Web Bluetooth. Usa Chrome en Android o en un ordenador compatible.';
-      button.textContent = 'Probar sin clip';
-      button.onclick = D.trial.enter;
+      button.textContent = 'Copiar enlace';
+      button.onclick = () => D.copyLink(D.$('#notice'));
       return;
     }
-    button.onclick = connect;
+    button.onclick = () => D.connect(button, D.$('#notice'));
     setInterval(D.load, 30000);
   };
 })();

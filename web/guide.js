@@ -1,27 +1,25 @@
-/** First-visit instructions. The help key always opens the same seven chapters. */
+/** First-visit instructions. The help key always opens the same six chapters. */
 (() => {
   const {$,h}=D;
   const guide=$('#guide'), film=$('#film'), chapters=$('#chapters');
   const progress=$('#timeline'), play=$('#play-film'), fail=$('#film-error');
-  const next=$('#forward'), back=$('#back');
+  const next=$('#forward'), back=$('#back'), notice=$('#guide-notice');
   const supported=window.isSecureContext && !!navigator.bluetooth?.requestDevice;
-  const seenKey='domi.guide.seen';
+  const seenKey='domi.guide.seen', mediaVersion='?v=2';
   const steps=[
     ['wake','Enciende tu clip',
       'Pon la pantalla horizontal, con los botones a la derecha. Mantén presionado el <b>botón de arriba 1 segundo</b> y suelta cuando aparezca Rocco.'],
     ['care','Juega con Rocco',
       'Toca <b>abajo</b> para elegir «Jugar» y <b>arriba</b> para confirmar. También puedes darle comida o ponerlo a dormir. Si invertiste la pantalla en «Ajustes», sigue las flechas de Rocco.'],
     ['messages','Tus mensajes',
-      'Toca <b>abajo</b> hasta ver «Mensajes» y confirma <b>arriba</b>. Ahora, cada toque abajo pasa a la siguiente postal. Toca arriba para volver con Rocco.'],
+      'Busca «Mensajes» con el botón de <b>abajo</b> y confirma con el de <b>arriba</b>. Abajo pasas al siguiente mensaje y arriba vuelves a Rocco. Después podrás <b>personalizarlos en esta misma página</b>.'],
     ['velcro','Cambia el clip de lado',
-      'Quítate el clip y separa <b>solo el velcro negro</b>. Gira la pinza metálica <b>180°</b>, alinea las tiras y únelas. La pantalla y la batería se quedan juntas. No necesitas cambiar nada en la web.'],
-    ['wear','Póntelo en el pelo',
-      'Aprieta el <b>extremo corto de la pinza</b> para abrirla. Desliza un mechón entre los dientes y suéltala despacio, con la pantalla hacia afuera. Para quitarla, vuelve a apretar ese extremo.'],
+      'Para cambiar de lado sin que Rocco quede de cabeza, separa <b>solo el velcro negro</b>. Gira la pinza metálica <b>180°</b> y vuelve a unir las tiras. La pantalla y la batería se quedan juntas.'],
     ['charge','Apaga y carga el clip',
       'Mantén presionado <b>arriba durante 2 segundos</b> hasta que se apague la pantalla. Para cargarlo, quítatelo del pelo y conecta el cable <b>USB-C</b> entre los dos botones.'],
-    ['bluetooth','Tu primera postal', supported
-      ? 'Con el clip encendido, mantén presionado <b>abajo 1 segundo</b>. Toca «Conectar mi clip». Tienes un minuto para elegir <b>Domi-Clip</b>. En «Ideas», edita una postal y toca «Guardar».'
-      : 'Aquí puedes probar «Ideas». Para enviar postales, usa <b>Chrome en Android o un computador compatible</b>. Con el clip encendido, mantén presionado <b>abajo 1 segundo</b> y elige «Domi-Clip» al conectar.'],
+    ['bluetooth','Personaliza tu clip', supported
+      ? 'Con el clip encendido, mantén presionado <b>abajo 1 segundo</b>. Toca «Conectar mi clip» y elige <b>Domi-Clip</b> antes de que pase un minuto. Te mostraré cómo cambiar tus mensajes.'
+      : 'Este navegador no puede conectar el clip por Bluetooth. Copia el enlace y ábrelo en <b>Chrome en Android o en un computador compatible</b>. Llegarás a este mismo paso.'],
   ];
   let index=0;
 
@@ -50,16 +48,17 @@
   function show(step) {
     if(!Number.isInteger(step) || !steps[step]) return;
     index=step;
+    notice.textContent='';
     const [name,title,instructions]=steps[index];
     $('#guide-title').textContent=title;
     $('#instructions').innerHTML=instructions; // Only local copy from steps above.
     chapters.value=String(index);
     $('#progress').textContent='Paso '+(index+1)+' de '+steps.length;
     back.textContent=index?'Atrás':'Saltar guía';
-    next.textContent=index<steps.length-1?'Siguiente':supported?'Conectar mi clip':'Probar sin clip';
+    next.textContent=index<steps.length-1?'Siguiente':supported?'Conectar mi clip':'Copiar enlace';
     film.pause();
-    film.poster='guide/'+name+'.jpg';
-    film.src='guide/'+name+'.mp4';
+    film.poster='guide/'+name+'.jpg'+mediaVersion;
+    film.src='guide/'+name+'.mp4'+mediaVersion;
     film.setAttribute('aria-label',title);
     progress.value=0;
     fail.hidden=true;
@@ -69,9 +68,9 @@
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches) start();
   }
 
-  function open() {
+  function open(step=0) {
     guide.showModal();
-    show(0);
+    show(step);
     $('#guide-title').focus({preventScroll:true});
   }
 
@@ -99,12 +98,17 @@
   chapters.replaceChildren(...steps.map(([,title],i)=>h('option',{value:i},(i+1)+'. '+title)));
   chapters.onchange=()=>show(Number(chapters.value));
   back.onclick=()=>index?show(index-1):guide.close();
-  next.onclick=()=>{
+  next.onclick=async ()=>{
     if(index<steps.length-1) return show(index+1);
-    guide.close();
-    if(supported) $('#pairing').showModal();
-    else D.trial.enter();
+    film.pause();
+    if(!supported) return D.copyLink(notice);
+    back.disabled=chapters.disabled=true;
+    try { await D.connect(next,notice); }
+    finally { back.disabled=chapters.disabled=false; }
   };
-  $('.help').onclick=open;
-  if(!seen()) open();
+  $('.help').onclick=()=>open();
+  if(window.location?.hash==='#conectar') {
+    open(steps.length-1);
+    history.replaceState(null,'',location.pathname+location.search);
+  } else if(!seen()) open();
 })();

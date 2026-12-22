@@ -158,18 +158,6 @@ function clamp(parent) {
   return {clip,hinge};
 }
 
-/** Separate swept strands fit in the open jaw and flatten as the spring closes. */
-function lockOfHair(parent) {
-  const hair=group(parent);
-  for(let i=0;i<28;i++) {
-    const x=i*.345, offset=Math.sin(i*1.46)*.15;
-    wire(hair,[0x653729,0x874b34,0x532e26,0x683821,0x9a6241][i%5],[
-      [x-7,-120,offset-6],[x+3,-36,offset-2],[x,-7,offset],[x,5,offset],
-      [x-4,29,offset-1],[x,119,offset-3]],.218);
-  }
-  return hair;
-}
-
 export function build(parent,display) {
   const board=group(parent);
   circuits(board);
@@ -178,5 +166,5 @@ export function build(parent,display) {
   box(board,surface(0x25847e),-17.45,11.44,2.95,5.72,6.55,.22,.1);
   mesh(board,new T.PlaneGeometry(26.5,14.91),new T.MeshBasicMaterial({map:display}),-5.13,0,3.32);
   battery(board);
-  return {board,hair:lockOfHair(board),top:button(board,8.24),bottom:button(board,-8.24),cable:port(board),...clamp(board)};
+  return {board,top:button(board,8.24),bottom:button(board,-8.24),cable:port(board),...clamp(board)};
 }

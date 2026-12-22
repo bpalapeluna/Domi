@@ -11,13 +11,18 @@ flowchart LR
   Owner[pnpm release on owner Mac] -->|Signed metadata and application| Git[GitHub push]
   Git -->|Automatic deployment| Host
   Host[HTTPS static host] --> Welcome[Gift scene and letter]
-  Welcome -->|First visit or help| Guide[Seven clip tutorials]
+  Welcome -->|First visit or help| Guide[Six clip tutorials]
   Model[Offline 3D studio] -->|MP4 and JPEG| Host
   Model -->|Illustrations| CardsPDF[A4 gift cards and QR]
   CardsPDF -->|Scan| Host
   Guide -->|Dismiss| Seen[(Browser storage)]
-  Guide -->|Finish| Welcome
-  Welcome -->|Try without clip| Playground[Editor with tab-only drafts and gallery]
+  Guide -->|Connect and choose Domi-Clip| Browser
+  Guide -->|No Web Bluetooth| Link[Copy link to connection step]
+  Link -->|Open in another browser| Guide
+  Browser -->|Guided or first connection| Tips[Walkthrough on live tabs]
+  Tips -->|Finish| Browser
+  Tips -->|Dismiss or finish| Seen
+  Welcome -->|View examples| Playground[Editor with tab-only drafts and gallery]
   Welcome -->|Connect and choose Domi-Clip| Browser[Connected editor + canvas]
   Cards[Local postcard collection] -->|Editable draft| Playground
   Cards -->|Editable draft| Browser
@@ -74,18 +79,19 @@ flowchart LR
 ### First visit and printed cards
 
 - `web/guide.js` opens the native guide on the first visit to [the gift](https://domi.aguasiquique.cl/) and from the question mark. Closing, skipping or finishing sets `domi.guide.seen` to `1` in local storage on that browser and origin. If storage is blocked or cleared, the next visit can show it again. No clip data or account is involved.
-- Each chapter loads its own still and silent [inline video](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/video) on demand. Reduced motion starts paused. Text, chapter selection, playback, seeking and replay work independently of Bluetooth. The last action opens the existing pairing dialog or the local trial on unsupported browsers.
-- The seven scenes cover waking, care, Messages, turning the metal clip on the hook-and-loop pads, opening the spring clamp, power off and USB-C, and Bluetooth discovery. The factory position has the buttons on the right. The board and battery stay together, even when the clamp turns. The screen scenes and level readings are illustrative.
+- Each chapter loads its own still and silent [inline video](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/video) on demand. Reduced motion starts paused. Text, chapter selection, playback, seeking and replay work independently of Bluetooth. The final click calls the same `D.connect` as ordinary pairing and immediately triggers [device selection](https://developer.mozilla.org/en-US/docs/Web/API/Bluetooth/requestDevice). Cancellation leaves the last step ready for another attempt. Without Web Bluetooth the user can copy a link ending in `#conectar` to open just that step on another device. The separate examples remain available on the home screen.
+- After a valid state read and clock sync, `web/tour.js` walks through the four live tabs. It follows the tab event from `web/main.js` and can be skipped, replayed or completed back on Messages. The tour never sends edits. Completion or dismissal sets `domi.editor.seen` in local storage. The tour runs on guided connections and on ordinary connections until dismissed. It stays hidden when disconnected or browsing examples.
+- Six scenes cover waking, care, Messages, switching sides, power off and USB-C, and Bluetooth discovery. A fingertip depresses the actual switch meshes. The caption tracks long presses. A profile on each side of the head and a magnified display illustrate the effect of rotating the clamp. The factory position has the buttons on the right. The board and battery stay together, even when the clamp turns. The screen scenes and level readings are illustrative.
 - `tools/guide/` is an isolated authoring project. The hand-built Three.js model approximates the photographed assembly. The studio reads the existing Christmas artwork and postcard scenes. The example photos, authoring packages and print files stay outside the site.
 - Install with `pnpm --dir tools/guide install --frozen-lockfile`. With Chrome, FFmpeg, Python 3 and Poppler installed, run `pnpm --dir tools/guide render` to rebuild all videos or append one chapter name such as `velcro`. Run `pnpm --dir tools/guide cards` to rebuild [the four A4 cutouts](../output/pdf/domi-christmas.pdf) and decode the printed QR from a PDF raster. Print single-sided at actual size. Each card measures 90 × 116 mm.
 
 ## Deployment
 
-- Run `pnpm exec node tools/web-assets.cjs` after changing scripts or stylesheets. It updates the `?v=` keys in `web/index.html` with the first 12 hex digits of the file hashes. `pnpm test` checks them. For a local preview run `pnpm exec python3 -m http.server 5186 --bind 127.0.0.1 --directory web`.
+- Bump `mediaVersion` in `web/guide.js` when replacing a film or poster. Run `pnpm exec node tools/web-assets.cjs` after changing scripts or stylesheets. It updates the `?v=` keys in `web/index.html` with the first 12 hex digits of the file hashes. `pnpm test` checks them. For a local preview run `pnpm exec python3 -m http.server 5186 --bind 127.0.0.1 --directory web`.
 - Photo import in `web/draw.js` decodes local files with `createImageBitmap`. The image element fallback and gallery thumbnails use `data:` URLs, which the host allows in `img-src`. Keep photos local until saving a message.
 - The owner's GitHub push triggers the existing static deployment of `web/` to HTTPS. Serve index.html, its siblings, the entire firmware directory and `web/guide/` at the same relative paths. Serve MP4 as `video/mp4` with byte range support for seeking. The local Python preview may ignore range requests. The editor needs no hosted build or backend. Web Bluetooth requires a compatible browser such as [Chrome on Android](https://developer.chrome.com/docs/capabilities/bluetooth). Safari on iOS lacks this API. Local development can use localhost.
 - One-time USB migration for 2.1.0 and earlier: export settings first, retain original pictures and use `pnpm exec "$HOME/.platformio/penv/bin/pio" run -e lilygo-t-display -t upload` on the identified classic T-Display. This installs the bootloader, two-slot table and update receiver. Do not erase flash or upload a filesystem. The application file served by the editor alone cannot migrate the table. The pre-build hook creates compact fonts from the installed LovyanGFX dependency.
-- Choose “Conectar mi clip”. Hold the select button (bottom in default landscape) for one second after boot, click “Conectar por Bluetooth” and select Domi-Clip within 60 seconds. One central at a time. The window limits discovery but there is no pairing PIN or authenticated client identity. Use in a trusted location. Disconnect and hold again to reopen.
+- Hold the select button (bottom in default landscape) for one second after boot. Click “Conectar mi clip” in the last chapter or “Conectar por Bluetooth” in the ordinary pairing dialog. Select Domi-Clip within 60 seconds. One central at a time. The window limits discovery but there is no pairing PIN or authenticated client identity. Use in a trusted location. Disconnect and hold again to reopen.
 - Run `pnpm test` for protocol, layout, font, sprite and game tests. Host tests use Python 3 and a C++17 compiler (`CXX` or `c++`). On hardware verify a full photo, interrupted transfer, restart, cleanup, 180° flip and deep sleep. Keep originals separately. Browser drafts only last for the tab and JSON backups omit pixels.
 
 ### Factory initialization
