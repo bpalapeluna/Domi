@@ -58,7 +58,6 @@ h1::after{left:101%;top:45%;animation-delay:-1.3s}
 #try:hover{text-decoration:underline;text-underline-offset:4px}
 #letter{font-size:1.09rem;padding:2rem}
 #letter h2,.signature{color:var(--rose)}
-#guide .btn{margin-top:1.25rem}
 .signature{display:flex;align-items:center;justify-content:end;gap:10px;font:700 1.65rem var(--pixel);margin-top:1em}
 .signature svg{width:27px;transform:rotate(15deg)}
 @media(max-aspect-ratio:3/4){

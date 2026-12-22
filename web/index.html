@@ -9,7 +9,8 @@
   <link rel="icon" href="rocco.png">
   <link rel="preload" href="fonts/pixelify-sans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css?v=be22584ea3f0">
-  <link rel="stylesheet" href="gift.css?v=11a9625434ec">
+  <link rel="stylesheet" href="gift.css?v=3d1e2cb406d5">
+  <link rel="stylesheet" href="guide.css?v=a3a727391a28">
   <link rel="stylesheet" href="workspace.css?v=507a2e5943c1">
   <script defer src="ble.js?v=e84583f51a2a"></script>
   <script defer src="firmware.js?v=94ec206774d9"></script>
@@ -21,7 +22,8 @@
   <script defer src="preview.js?v=489950baa3b6"></script>
   <script defer src="trial.js?v=f929332dc1d2"></script>
   <script defer src="meadow.js?v=b74de018d21b"></script>
-  <script defer src="gift.js?v=9e62609dda81"></script>
+  <script defer src="gift.js?v=c78b3e1381b8"></script>
+  <script defer src="guide.js?v=15ce1029adee"></script>
   <script defer src="updates.js?v=56873e608d47"></script>
   <script defer src="editor.js?v=35ad0849f6f9"></script>
   <script defer src="draw.js?v=d86bdd49a4f2"></script>
@@ -67,12 +69,39 @@
   </dialog>
   <dialog id="guide" aria-labelledby="guide-title">
     <button class="ib dismiss" aria-label="Cerrar guía">×</button>
-    <h2 id="guide-title">Tu clip y Rocco</h2>
-    <p><b>Para encenderlo,</b> mantén presionado el botón de arriba un segundo. Para apagarlo, dos segundos.</p>
-    <p><b>Para cuidar a Rocco,</b> toca abajo para cambiar de opción y arriba para confirmar. Si giraste la pantalla, sigue las flechas de Rocco.</p>
-    <p><b>Para ver tus mensajes,</b> elige «Mensajes» en el clip. Abajo pasas al siguiente y arriba vuelves con Rocco.</p>
-    <p>Desde aquí puedes escribirle al clip, ponerle una foto o dibujar un fondo.</p>
-    <button class="btn big">Conectar mi clip</button>
+    <div class="guide-intro">
+      <img src="rocco.png" width="40" height="40" alt="">
+      <span>¡Feliz Navidad, Domi!</span>
+    </div>
+    <div class="guide-layout">
+      <div class="cinema">
+        <video id="film" playsinline muted preload="none" aria-describedby="instructions"></video>
+        <div class="transport">
+          <button id="play-film" aria-label="Reproducir video"></button>
+          <input id="timeline" type="range" min="0" max="100" value="0" aria-label="Posición del video">
+          <button id="replay-film" aria-label="Repetir video" title="Repetir video">
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/>
+            </svg>
+          </button>
+        </div>
+        <div id="film-error" role="status" hidden>El video no se pudo cargar. Puedes seguir los pasos escritos.</div>
+      </div>
+      <div class="guide-copy">
+        <label class="chapter">
+          <span id="progress"></span>
+          <select id="chapters" aria-label="Ir a otro paso"></select>
+        </label>
+        <div aria-live="polite" aria-atomic="true">
+          <h2 id="guide-title" tabindex="-1"></h2>
+          <p id="instructions"></p>
+        </div>
+        <div class="guide-actions">
+          <button id="back"></button>
+          <button id="forward" class="btn"></button>
+        </div>
+      </div>
+    </div>
   </dialog>
   <dialog id="pairing" aria-labelledby="pair-title">
     <button class="ib dismiss" aria-label="Cerrar instrucciones">×</button>

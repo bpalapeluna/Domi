@@ -10,7 +10,13 @@ The classic LilyGO T-Display always boots into Rocco, a local virtual pet. The a
 flowchart LR
   Owner[pnpm release on owner Mac] -->|Signed metadata and application| Git[GitHub push]
   Git -->|Automatic deployment| Host
-  Host[HTTPS static host] --> Welcome[Gift scene, letter and controls guide]
+  Host[HTTPS static host] --> Welcome[Gift scene and letter]
+  Welcome -->|First visit or help| Guide[Seven clip tutorials]
+  Model[Offline 3D studio] -->|MP4 and JPEG| Host
+  Model -->|Illustrations| CardsPDF[A4 gift cards and QR]
+  CardsPDF -->|Scan| Host
+  Guide -->|Dismiss| Seen[(Browser storage)]
+  Guide -->|Finish| Welcome
   Welcome -->|Try without clip| Playground[Editor with tab-only drafts and gallery]
   Welcome -->|Connect and choose Domi-Clip| Browser[Connected editor + canvas]
   Cards[Local postcard collection] -->|Editable draft| Playground
@@ -57,7 +63,7 @@ flowchart LR
 
 ### Web editor
 
-- `web/meadow.js` draws the landscape at viewport size. `web/gift.js` draws the title and opens the letter, controls guide and Bluetooth instructions. CSS animates two rows of `web/rocco-sheet.png`, a byte-for-byte copy of the original atlas. The web animation is independent of the installed edition and the pet save. The reduced-motion preference disables motion.
+- `web/meadow.js` draws the landscape at viewport size. `web/gift.js` draws the title and opens the letter and Bluetooth instructions. CSS animates two rows of `web/rocco-sheet.png`, a byte-for-byte copy of the original atlas. The web animation is independent of the installed edition and the pet save. The reduced-motion preference disables motion.
 - `web/main.js`, `editor.js`, `draw.js` and `settings.js` share the active workspace managed by `api.js`. `preview.js` approximates text and motion locally. Only the connected editor requests the real display preview. Imported photos stay in memory until a message references them during a connected save.
 - `web/postcards.js` supplies 16 editable Ideas. `postcard-art.js` and `postcard-scenes.js` draw 15 backgrounds and a thumbnail for the native rotating tree. Captions use the clip's text renderer, including live tokens. The editor checks fixed pixel text against the 240 × 135 display with the longest Spanish day name.
 - Built-in image names use `domi-p1-<scene>`. The gallery can reconstruct thumbnails from these identifiers after a reconnect. A connected save encodes each missing drawing once with the same RGB565 encoder as photos. Each distinct saved drawing uses one of 15 shared slots. Browsing and canceling new drawings use none. The tree uses `bg: "xmas"` and requires no image slot.
@@ -65,11 +71,19 @@ flowchart LR
 - A new trial and a fresh clip use the battery and rainy afternoon postcards in that order, each for 12 seconds. The battery percentage is a live token. The trial shows an offline label when no device reading is available. The Ideas catalog remains independent.
 - Serve `web/fonts/` with its licenses. The Latin variable WOFF2 files come from `@fontsource-variable/nunito` and `@fontsource-variable/pixelify-sans` 5.3.1 (SIL OFL 1.1). No external font requests or runtime packages are needed.
 
+### First visit and printed cards
+
+- `web/guide.js` opens the native guide on the first visit to [the gift](https://domi.aguasiquique.cl/) and from the question mark. Closing, skipping or finishing sets `domi.guide.seen` to `1` in local storage on that browser and origin. If storage is blocked or cleared, the next visit can show it again. No clip data or account is involved.
+- Each chapter loads its own still and silent [inline video](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/video) on demand. Reduced motion starts paused. Text, chapter selection, playback, seeking and replay work independently of Bluetooth. The last action opens the existing pairing dialog or the local trial on unsupported browsers.
+- The seven scenes cover waking, care, Messages, turning the metal clip on the hook-and-loop pads, opening the spring clamp, power off and USB-C, and Bluetooth discovery. The factory position has the buttons on the right. The board and battery stay together, even when the clamp turns. The screen scenes and level readings are illustrative.
+- `tools/guide/` is an isolated authoring project. The hand-built Three.js model approximates the photographed assembly. The studio reads the existing Christmas artwork and postcard scenes. The example photos, authoring packages and print files stay outside the site.
+- Install with `pnpm --dir tools/guide install --frozen-lockfile`. With Chrome, FFmpeg, Python 3 and Poppler installed, run `pnpm --dir tools/guide render` to rebuild all videos or append one chapter name such as `velcro`. Run `pnpm --dir tools/guide cards` to rebuild [the four A4 cutouts](../output/pdf/domi-christmas.pdf) and decode the printed QR from a PDF raster. Print single-sided at actual size. Each card measures 90 × 116 mm.
+
 ## Deployment
 
 - Run `pnpm exec node tools/web-assets.cjs` after changing scripts or stylesheets. It updates the `?v=` keys in `web/index.html` with the first 12 hex digits of the file hashes. `pnpm test` checks them. For a local preview run `pnpm exec python3 -m http.server 5186 --bind 127.0.0.1 --directory web`.
 - Photo import in `web/draw.js` decodes local files with `createImageBitmap`. The image element fallback and gallery thumbnails use `data:` URLs, which the host allows in `img-src`. Keep photos local until saving a message.
-- The owner's GitHub push triggers the existing static deployment of `web/` to HTTPS. Serve index.html, its siblings and the entire firmware directory at the same relative paths. The editor needs no hosted build or backend. Web Bluetooth requires a compatible browser such as [Chrome on Android](https://developer.chrome.com/docs/capabilities/bluetooth). Safari on iOS lacks this API. Local development can use localhost.
+- The owner's GitHub push triggers the existing static deployment of `web/` to HTTPS. Serve index.html, its siblings, the entire firmware directory and `web/guide/` at the same relative paths. Serve MP4 as `video/mp4` with byte range support for seeking. The local Python preview may ignore range requests. The editor needs no hosted build or backend. Web Bluetooth requires a compatible browser such as [Chrome on Android](https://developer.chrome.com/docs/capabilities/bluetooth). Safari on iOS lacks this API. Local development can use localhost.
 - One-time USB migration for 2.1.0 and earlier: export settings first, retain original pictures and use `pnpm exec "$HOME/.platformio/penv/bin/pio" run -e lilygo-t-display -t upload` on the identified classic T-Display. This installs the bootloader, two-slot table and update receiver. Do not erase flash or upload a filesystem. The application file served by the editor alone cannot migrate the table. The pre-build hook creates compact fonts from the installed LovyanGFX dependency.
 - Choose “Conectar mi clip”. Hold the select button (bottom in default landscape) for one second after boot, click “Conectar por Bluetooth” and select Domi-Clip within 60 seconds. One central at a time. The window limits discovery but there is no pairing PIN or authenticated client identity. Use in a trusted location. Disconnect and hold again to reopen.
 - Run `pnpm test` for protocol, layout, font, sprite and game tests. Host tests use Python 3 and a C++17 compiler (`CXX` or `c++`). On hardware verify a full photo, interrupted transfer, restart, cleanup, 180° flip and deep sleep. Keep originals separately. Browser drafts only last for the tab and JSON backups omit pixels.

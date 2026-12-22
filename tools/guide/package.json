@@ -1,0 +1,13 @@
+{
+  "private": true,
+  "dependencies": {
+    "jsqr": "1.4.0",
+    "playwright-core": "1.58.2",
+    "qrcode-generator": "2.0.4",
+    "three": "0.180.0"
+  },
+  "scripts": {
+    "render": "node export.mjs",
+    "cards": "node print.mjs"
+  }
+}

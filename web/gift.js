@@ -53,9 +53,7 @@
   const letter=D.$('#letter'), pairing=D.$('#pairing'), guide=D.$('#guide');
   for (const button of document.querySelectorAll('.letter,.brand'))
     button.onclick=()=>letter.showModal();
-  D.$('.help').onclick=()=>guide.showModal();
   D.$('#pair').onclick=()=>pairing.showModal();
-  D.$('.btn',guide).onclick=()=>{guide.close();pairing.showModal();};
   for (const dialog of [letter,pairing,guide]) {
     D.$('.dismiss',dialog).onclick=()=>dialog.close();
     dialog.onclick=event=>{

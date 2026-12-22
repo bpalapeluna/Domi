@@ -1,5 +1,11 @@
 # Decisions
 
+## 2026-12-22 — First visit and physical clip instructions
+- Keep the current gift, letter and editor. Show the existing help dialog automatically until dismissed in this browser. Store one local flag and make every chapter available again from the question mark. No identity, Bluetooth or account is needed to watch.
+- Render the 3D scenes offline from an editable model using the owner's photos as visual references. Ship only a poster and a short silent H.264 file per step. Load the selected step on demand. Keep the written directions available when motion is disabled or media fails. This avoids WebGL requirements on the recipient's phone and keeps the photos private.
+- Keep the circuit board and battery rigidly joined. Only the metal clip rotates by half a turn, around the detachable fastener. Use the same URL for the QR and printed fallback. Keep print assets outside the hosted web directory and leave the firmware and game artwork untouched.
+
+
 ## 2026-12-21 — First-boot postcard images
 - A clean clip has no browser or stored artwork. Generate compressed RGB565 runs from the two web drawings and expand them in 960-byte blocks at initialization. This keeps the usual renderer, backup format, BLE upload path and image cleanup rules. The two initial drawings occupy two of 15 slots and can be removed normally.
 - Keep typed C++ message defaults and test all fields against the actual web trial. Install missing images before committing a new configuration. A valid existing playlist always wins. OTA trial boots are read-only for factory initialization.

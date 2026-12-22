@@ -1,0 +1,102 @@
+<title>Para Domi · Navidad con Rocco</title>
+<style>
+  @page{size:A4;margin:0}
+  *{box-sizing:border-box}
+  body{
+    margin:0;color:#452d44;display:grid;place-content:center;gap:9mm;width:210mm;height:296mm;
+    grid-template-columns:90mm 90mm;font:650 11.5pt/1.36 Nunito,sans-serif;text-align:center;
+  }
+  article{width:90mm;height:116mm;position:relative}
+  section{position:absolute;inset:0;overflow:hidden;padding:7mm 6.5mm;background:#fff7e6}
+  section::after{content:"";position:absolute;inset:2mm;border:.4mm solid currentColor;opacity:.55;pointer-events:none}
+  i{position:absolute;width:3mm;height:3mm;border-top:.18mm solid #988d89;border-left:.18mm solid #988d89}
+  i:nth-child(1){left:-3mm;top:-3mm;transform:rotate(180deg)}
+  i:nth-child(2){right:-3mm;top:-3mm;transform:rotate(270deg)}
+  i:nth-child(3){left:-3mm;bottom:-3mm;transform:rotate(90deg)}
+  i:nth-child(4){right:-3mm;bottom:-3mm}
+  h1,h2,h3,p{margin:0;text-wrap:pretty}
+  h1,h2,h3,strong,footer{font:700 19pt/1.05 Pixel;letter-spacing:-.035em}
+  h3{font-size:14pt;letter-spacing:0}
+  b{font-weight:950}
+  header{font:950 8pt Nunito;letter-spacing:.16em;text-transform:uppercase;margin-bottom:2.2mm}
+  .winter{padding:0}
+  .winter::after{border-color:#99536c}
+  .winter canvas{display:block;width:90mm;image-rendering:pixelated}
+  .winter h1{font-size:19pt;color:#97294b;margin:8mm 0 4mm}
+  .winter p{margin:0 auto;max-width:73mm;line-height:1.34}
+  footer{display:flex;justify-content:center;align-items:center;gap:2.3mm;margin:5mm auto 0;color:#9b304f;font-size:16pt}
+  footer svg{width:6.2mm;transform:rotate(14deg)}
+  .scan{background:#ffe8e3;color:#682c47;padding-inline:7.8mm}
+  .scan p{margin-top:3mm;color:#452d44;font-size:11pt;text-wrap:balance}
+  .scan .code{display:block;width:46mm;height:46mm;margin:4mm auto 3mm;box-shadow:0 0 0 .55mm #732e4b,0 1.4mm #bc6c72}
+  .url{font-weight:900;color:#742545;text-decoration:none}
+  .scan .tip{font-size:10pt;max-width:60mm;margin:3.3mm auto}
+  .spark{position:absolute;top:52mm;width:6mm;color:#ad4460}
+  .left{left:9mm}
+  .right{right:9mm}
+  .buttons{background:#e8f4fe;color:#263b60}
+  .buttons img{display:block;width:57mm;margin:1.4mm auto -2mm}
+  .buttons .keys{display:grid;grid-template-columns:1fr 1fr;margin:0 0 2.3mm;font-size:10.5pt;line-height:1.25}
+  .keys div{padding:0 1.6mm}
+  .keys div+div{border-left:.34mm dashed #7793b9}
+  .keys h3{margin-bottom:1.4mm}
+  .keys p+p{margin-top:1.2mm}
+  .buttons small{display:block;font:760 10pt/1.36 Nunito;border-top:.34mm solid #a0b7ce;padding-top:1.8mm}
+  .flip{background:#e4f7e9;color:#1b5149;padding-inline:7.5mm}
+  .flip img{display:block;width:69mm;margin:-1mm auto -1.5mm}
+  .flip p{text-align:left;position:relative;padding-left:9mm;margin-top:2.5mm;font-size:10.9pt;line-height:1.28}
+  .flip strong{position:absolute;left:0;top:.4mm;font-size:13pt;text-align:center;background:#236155;color:white;width:6mm;height:6mm}
+</style>
+<body>
+  <article>
+    <section class="winter">
+      <canvas width="240" height="136"></canvas>
+      <h1>¡Feliz Navidad, Domi!</h1>
+      <p>Este año pedí un deseo muy chiquitito. Quería caber en tu bolsillo para ir contigo a todas partes.</p>
+      <p style="margin-top:2mm"><b>¡Y terminé en tu pelo!</b></p>
+      <footer>Con cariño, Rocco
+        <svg viewBox="0 0 18 16"><path fill="currentColor" d="M1 4h3v5H1zm4-3h3v5H5zm5 0h3v5h-3zm4 3h3v5h-3zM7 7h4v2h2v2h2v4h-4v-1H7v1H3v-4h2V9h2z"/></svg>
+      </footer>
+    </section>
+  </article>
+  <article>
+    <section class="scan">
+      <header>Una guía para ti</header>
+      <h2>Abre tu regalo</h2>
+      <p>Apunta la cámara de tu celular al código para ver cómo se usa el clip.</p>
+      <a class="code"></a>
+      <a class="url"></a>
+      <p class="tip">Para repetir la guía, toca el botón <b>?</b> en la página de inicio.</p>
+    </section>
+  </article>
+  <article>
+    <section class="buttons">
+      <header>Guía de bolsillo</header>
+      <h2>Los dos botones</h2>
+      <img alt="El clip en horizontal con los botones a la derecha">
+      <div class="keys">
+        <div>
+          <h3>Arriba</h3>
+          <p><b>1 segundo</b><br>Enciendes el clip.</p>
+          <p><b>Un toque</b><br>Confirmas o vuelves a Rocco.</p>
+          <p><b>2 segundos</b><br>Apagas el clip.</p>
+        </div><div>
+          <h3>Abajo</h3>
+          <p><b>Un toque</b><br>Eliges una acción o cambias de postal.</p>
+          <p><b>1 segundo</b><br>Activas Bluetooth por un minuto.</p>
+        </div>
+      </div>
+      <small>Quítate el clip antes de cargarlo. El puerto USB-C está entre los botones.</small>
+    </section>
+  </article>
+  <article>
+    <section class="flip">
+      <header>Tu clip a tu manera</header>
+      <h2>¿Izquierda o derecha?</h2>
+      <img alt="Pinza y pantalla separadas por el velcro">
+      <p><strong>1</strong>Quítate el clip y separa <b>solo el velcro negro</b>. La batería se queda unida a la pantalla.</p>
+      <p><strong>2</strong>Gira <b>solo la pinza metálica</b> media vuelta. Alinea las tiras negras y vuelve a unirlas.</p>
+      <p><strong>3</strong>Aprieta el extremo corto, pon un mechón entre los dientes y suelta. ¡La pantalla queda derecha!</p>
+    </section>
+  </article>
+</body></html>

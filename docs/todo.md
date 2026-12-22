@@ -1,6 +1,8 @@
 # TODO
 
-[WIP] high: Await owner review of 2.2.5 with battery and rainy afternoon as the only initial messages. Confirm the clean USB boot, real percentage and persistence after editing on hardware. Verified 56 tests, Chrome pixels, interrupted initialization and separate USB and OTA images locally [src/config_store.cpp, src/config_defaults.cpp, src/factory_images.cpp, web/trial.js, test/gift.test.cjs, test/factory_images.test.cjs]
+[WIP] high: Await owner review of Domi's seven first-visit videos and four Christmas cards. Check the QR on paper, the clamp turn on the gift and discovery on a compatible phone. Local Chrome and WebKit checks covered playback, seeking, dismissal and replay. The PDF QR resolves to the gift URL. [web/guide.*, tools/guide/, output/pdf/, test/guide.test.cjs]
+
+[] high: Await owner review of 2.2.5 with battery and rainy afternoon as the only initial messages. Confirm the clean USB boot, real percentage and persistence after editing on hardware. Verified 56 tests, Chrome pixels, interrupted initialization and separate USB and OTA images locally [src/config_store.cpp, src/config_defaults.cpp, src/factory_images.cpp, web/trial.js, test/gift.test.cjs, test/factory_images.test.cjs]
 
 [] high: Await owner review of the illustrated album with only the cherry postcard replaced by Rocco's high five. Confirm the full gift, letter, pairing, caption placement and photo display on the physical clip. Browser checks covered 11 viewport sizes, separate trial storage and all postcard transfers via simulated GATT [web/postcards.js, web/postcard-scenes.js, web/preview.js, web/editor.js, web/api.js, test/postcards.test.cjs]
 
