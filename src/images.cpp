@@ -1,4 +1,5 @@
 #include "images.h"
+#include "animation.h"
 #include <esp_partition.h>
 
 constexpr uint32_t IMG_MAGIC = 0x494D4F44;  // 'DOMI' little-endian
@@ -14,6 +15,7 @@ static const esp_partition_t* g_part = nullptr;
 static esp_partition_mmap_handle_t g_map = 0;
 static const uint8_t* g_pixels = nullptr;
 static CachedImage g_img;
+static animation::Movie g_movie;
 static String g_name;
 
 bool imageNameValid(const String& n) {
@@ -43,8 +45,8 @@ static bool readHeader(size_t slot, SlotHeader& h) {
     Serial.printf("[img] header read failed slot %u\n", (unsigned)slot);
     return false;
   }
-  if (h.magic != IMG_MAGIC || !imageDimsValid(h.w, h.h)) return false;
-  return true;
+  if (h.magic == animation::MAGIC) return h.w == landscape::WIDTH && h.h == landscape::HEIGHT;
+  return h.magic == IMG_MAGIC && imageDimsValid(h.w, h.h);
 }
 
 /** Copies the (possibly non-terminated) 24-byte name field into a String. */
@@ -80,6 +82,7 @@ void imageCacheInvalidate() {
   g_map = 0;
   g_pixels = nullptr;
   g_img = CachedImage();
+  g_movie = {};
   g_name = "";
 }
 
@@ -101,12 +104,26 @@ void imageCacheLoad(const String& name) {
     return;
   }
   g_pixels = (const uint8_t*)ptr + IMG_HEADER_SIZE;
+  if (h.magic == animation::MAGIC && !animation::open(g_pixels, animation::little(g_pixels+4), g_movie)) {
+    Serial.println("[img] invalid animation");
+    imageCacheInvalidate();
+    return;
+  }
   g_img.w = h.w; g_img.h = h.h; g_name = name;
   Serial.printf("[img] mapped %s %ux%u slot %d\n", name.c_str(), h.w, h.h, slot);
 }
 
-void imageDraw(LGFX_Sprite& g) {
+void imageDraw(LGFX_Sprite& g, uint32_t elapsed) {
   if (!g_img.w) return;
+  if (g_movie.duration) {
+    const auto frame = g_movie.at(elapsed);
+    const float scale = float(g.width()) / g_movie.width;
+    if (!frame.data || !g.drawJpg(frame.data, frame.size, 0, 0, g.width(), g.height(), 0, 0, scale, scale)) {
+      Serial.println("[img] animation decode failed");
+      imageCacheInvalidate();
+    }
+    return;
+  }
   const auto* pixels = reinterpret_cast<const lgfx::swap565_t*>(g_pixels);
   const int w = g_img.w, h = g_img.h;
   if (h <= g.height()) {
@@ -127,13 +144,13 @@ bool imageSlotErase(int slot) {
 
 bool imageSlotWritePixels(int slot, size_t off, const uint8_t* data, size_t len) {
   if (!g_part || slot < 0 || slot >= (int)IMG_SLOTS) return false;
-  if (IMG_HEADER_SIZE + off + len > IMG_SLOT_SIZE) return false;
+  if (off > IMG_SLOT_SIZE - IMG_HEADER_SIZE || len > IMG_SLOT_SIZE - IMG_HEADER_SIZE - off) return false;
   esp_err_t e = esp_partition_write(g_part, slot * IMG_SLOT_SIZE + IMG_HEADER_SIZE + off, data, len);
   if (e != ESP_OK) Serial.printf("[img] write slot %d failed: %d\n", slot, (int)e);
   return e == ESP_OK;
 }
 
-bool imageSlotCommit(int slot, const String& name, uint16_t w, uint16_t h) {
+static bool commit(int slot, const String& name, uint16_t w, uint16_t h, uint32_t magic) {
   if (!g_part || slot < 0 || slot >= (int)IMG_SLOTS || !imageDimsValid(w, h)) return false;
   SlotHeader hd;
   memset(&hd, 0, sizeof hd);
@@ -143,9 +160,26 @@ bool imageSlotCommit(int slot, const String& name, uint16_t w, uint16_t h) {
   // Everything after the magic first, magic last: a partial commit leaves the slot "free".
   esp_err_t e = esp_partition_write(g_part, base + 4, (const uint8_t*)&hd + 4, sizeof hd - 4);
   if (e == ESP_OK) {
-    hd.magic = IMG_MAGIC;
+    hd.magic = magic;
     e = esp_partition_write(g_part, base, &hd, 4);
   }
   if (e != ESP_OK) Serial.printf("[img] commit slot %d failed: %d\n", slot, (int)e);
   return e == ESP_OK;
+}
+
+bool imageSlotCommit(int slot, const String& name, uint16_t w, uint16_t h) {
+  return commit(slot, name, w, h, IMG_MAGIC);
+}
+
+bool imageSlotCommitAnimation(int slot, const String& name, size_t bytes) {
+  static_assert(animation::MAX_BYTES == IMG_SLOT_SIZE - IMG_HEADER_SIZE);
+  if (!g_part || slot < 0 || slot >= (int)IMG_SLOTS || !imageNameValid(name)) return false;
+  const void* ptr = nullptr;
+  esp_partition_mmap_handle_t handle;
+  if (esp_partition_mmap(g_part, slot * IMG_SLOT_SIZE, IMG_SLOT_SIZE, ESP_PARTITION_MMAP_DATA, &ptr, &handle) != ESP_OK)
+    return false;
+  animation::Movie movie;
+  const bool valid = animation::open(static_cast<const uint8_t*>(ptr) + IMG_HEADER_SIZE, bytes, movie);
+  esp_partition_munmap(handle);
+  return valid && commit(slot, name, landscape::WIDTH, landscape::HEIGHT, animation::MAGIC);
 }

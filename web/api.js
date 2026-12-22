@@ -70,7 +70,10 @@ const D = { state: { config: null, status: {}, fonts: [], online: false, trial: 
     D.$('#letter').close();
     document.body.classList.remove('noscroll');
     document.body.classList.toggle('editing', visible);
-    if (!visible) return D.$('#pair').focus();
+    if (!visible) {
+      D.emit('leave');
+      return D.$('#pair').focus();
+    }
     D.$('#disconnect').textContent = state.trial ? 'Salir' : 'Desconectar';
     D.emit('workspace');
     D.emit('state');
@@ -136,6 +139,8 @@ const D = { state: { config: null, status: {}, fonts: [], online: false, trial: 
       const next = D.landscapeConfig(D.clone(cfg));
       if (!next.messages.length || next.messages.length > 20) throw Error('Debe haber entre 1 y 20 mensajes.');
       const names = ClipBLE.neededImages(next.messages);
+      if (state.status.gif !== 1 && names.some(name => !state.status.images.includes(name) && D.photos.get(name)?.frames))
+        throw Error('Para enviar GIFs animados, actualiza el clip desde Ajustes y vuelve a conectarlo.');
       if (new Set([...state.status.images, ...names]).size > 15)
         throw Error('No hay espacio para otra foto. Guarda primero la lista con un fondo menos.');
       const unused = state.status.images.filter(n => !names.includes(n));

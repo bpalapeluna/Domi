@@ -31,9 +31,9 @@ static void gradient(LGFX_Sprite& g, const Message& m, bool horizontal) {
   }
 }
 
-static void image(LGFX_Sprite& g, const Message& m) {
+static void image(LGFX_Sprite& g, const Message& m, uint32_t t) {
   g.fillScreen(rgb565(m.bgColor));
-  imageDraw(g);
+  imageDraw(g, t);
 }
 
 // ---- particles (stateless: position derived from hash + time) -----------
@@ -170,7 +170,7 @@ void effectsDraw(LGFX_Sprite& g, const Message& m, uint32_t t) {
   switch (m.bg) {
     case Bg::GradientH: gradient(g, m, true); break;
     case Bg::GradientV: gradient(g, m, false); break;
-    case Bg::Image: image(g, m); break;
+    case Bg::Image: image(g, m, t); break;
     case Bg::Stars: stars(g, m, t); break;
     case Bg::Hearts: hearts(g, m, t); break;
     case Bg::Confetti: confetti(g, m, t); break;

@@ -1,8 +1,8 @@
 {
   "target": "domi-t-display-v1",
-  "version": "2.2.5",
-  "size": 1073088,
-  "sha256": "037d67f3601cc3f20d5a8e240e3739863c965d2fe8e1b7cd4cb7b36f7d4e1ac8",
-  "notes": "Los clips recién instalados empiezan con Energía del clip y Tarde de lluvia. Al actualizar se conservan los mensajes que ya guardaste.",
-  "signature": "06ffbea6dcf6b72b090f5ea921c30b6069e97de34890070c99950b645949a00828148e40637a04d97d4a5b15a367ff84f6525dbf3db4c960362b85287cc202df"
+  "version": "2.3.0",
+  "size": 1080288,
+  "sha256": "efd2d56a53299d25fdae410fa4dd9ac9829709e2f41970fdb41134685647aeb9",
+  "notes": "Ya puedes usar GIFs animados como fondo de tus mensajes. Sube el GIF original desde Dibujar y guárdalo para que se repita en el clip, incluso sin el celular.",
+  "signature": "9fd1ef3c7da9f44d7ddebe1de4e8b97437f17692afe77bbaf3a9b3d3a951ff7ee07dbf29242c5e485668ca949a716b42cb145b0a30e2495fa1fc006faaccea6a"
 }

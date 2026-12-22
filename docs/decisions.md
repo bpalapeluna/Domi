@@ -1,5 +1,10 @@
 # Decisions
 
+## 2026-12-22 — Animated GIFs as offline message backgrounds
+- Keep one image slot per animation, the existing playlist, power behavior and flash layout. The browser composites GIF frames locally, preserves frame timing and adapts baseline JPEG size and sampling to the slot. The screen loops with message elapsed time, independent of text motion or the phone. Reuse LovyanGFX and avoid a second full-size framebuffer.
+- Advertise support explicitly. Use a distinct upload command and slot tag so older receivers cannot accept animation bytes as pixels. Check the mapped payload before committing the slot and again on load. Keep old photos and factory images byte-compatible.
+- Publish a signed update through the usual GitHub deployment. Installation stays an explicit Bluetooth action. Do not flash via USB.
+
 ## 2026-12-22 — Guided connection and editing
 - Show the button travel, contact time and release with an articulated fingertip in the offline render. Use a profile on each side of the head to explain why the clamp moves independently of the display. Remove the separate fastening lesson.
 - Share one explicit [device request](https://developer.chrome.com/docs/capabilities/bluetooth) between the final step and ordinary pairing. Keep errors in the initiating dialog for retry. Offer a link to resume on a compatible browser if discovery is unavailable. Keep the local examples independent.

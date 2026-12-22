@@ -20,6 +20,7 @@ void addImageList(JsonDocument& doc) {
 static void fillStatus(JsonObject st) {
   st["version"] = release::VERSION;
   st["ota"] = 1;
+  st["gif"] = 1;
   st["batV"] = serialized(String(powerBatteryVolts(), 2));
   st["batPct"] = powerBatteryPct();
   st["usb"] = powerUsb();
@@ -50,8 +51,13 @@ struct Upload {
   int slot = -1;
   String name;
   uint16_t width = 0, height = 0;
-  size_t received = 0;
-  size_t size() const { return 2u * width * height; }
+  size_t received = 0, animationBytes = 0;
+  size_t size() const { return animationBytes ? animationBytes : 2u * width * height; }
+  bool commit() const {
+    if (slot < 0 || received != size()) return false;
+    return animationBytes ? imageSlotCommitAnimation(slot, name, animationBytes) :
+                            imageSlotCommit(slot, name, width, height);
+  }
 } upload;
 std::vector<String> staged;
 uint32_t actionAt;
@@ -85,15 +91,21 @@ bool prune(const std::vector<String>& names) {
   return ok;
 }
 
-String prepareImage(JsonVariantConst body) {
+String prepareImage(JsonVariantConst body, bool animated) {
   String name = body["name"] | "";
-  uint32_t w = body["w"], h = body["h"];
+  uint32_t w = body["w"], h = body["h"], bytes = 0;
+  if (animated) {
+    bytes = body["bytes"].as<uint32_t>();
+    if (!bytes || bytes > IMG_SLOT_SIZE - IMG_HEADER_SIZE) return error("Tamaño de GIF inválido.");
+    w = landscape::WIDTH;
+    h = landscape::HEIGHT;
+  }
   if (!imageNameValid(name) || !imageDimsValid(w, h)) return error("Imagen inválida.");
   if (imageSlotFind(name) >= 0) return error("Usa otro nombre para la imagen.");
   int slot = imageSlotFirstFree();
   if (slot < 0) return error("Sin espacio. Quita un fondo de la lista y guarda primero.");
   if (!imageSlotErase(slot)) return error("No se pudo preparar la memoria.");
-  upload = {slot, name, (uint16_t)w, (uint16_t)h, 0};
+  upload = {slot, name, (uint16_t)w, (uint16_t)h, 0, bytes};
   return OK;
 }
 
@@ -176,9 +188,7 @@ void appendPixels(const uint8_t* bytes, size_t count) {
 String finishImage() {
   Upload item = std::move(upload);
   upload = {};
-  if (item.slot < 0 || item.received != item.size() ||
-      !imageSlotCommit(item.slot, item.name, item.width, item.height))
-    return error("No se recibió la imagen completa.");
+  if (!item.commit()) return error(item.animationBytes ? "GIF incompleto o inválido." : "No se recibió la imagen completa.");
   staged.push_back(item.name);
   return OK;
 }
@@ -192,7 +202,7 @@ String runCommand(String& json) {
   JsonVariantConst body = doc["body"];
   if (op.startsWith("ota")) return updateCommand(op, body);
   if (otaActive() || actionAt) return error("El clip está ocupado.");
-  if (op == "image") return prepareImage(body);
+  if (op == "image" || op == "animation") return prepareImage(body, op == "animation");
   if (op == "config") return save(doc);
   if (op == "action") return action(body);
   if (op == "preview") {

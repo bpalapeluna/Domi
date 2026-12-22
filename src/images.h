@@ -1,7 +1,7 @@
 #pragma once
 // Custom background images stored in a raw flash partition ("images", subtype 0x40) and drawn straight
 // from memory-mapped flash (zero RAM). The partition is IMG_SLOTS slots of IMG_SLOT_SIZE bytes; each slot is
-// a 32-byte header {magic, w, h, name[24]} followed by w*h big-endian RGB565 pixels. Erased slot = free.
+// a 32-byte header {magic, w, h, name[24]} followed by RGB565 pixels or a DGA1 loop. Erased slot = free.
 #include <Arduino.h>
 #include <vector>
 #include "display.h"
@@ -30,7 +30,7 @@ void imageCacheLoad(const String& name);
 /** Unmaps the cache so the next load re-maps the slot. */
 void imageCacheInvalidate();
 /** Center mapped pixels and fit older tall images inside the landscape canvas. */
-void imageDraw(LGFX_Sprite& g);
+void imageDraw(LGFX_Sprite& g, uint32_t elapsed);
 /** Mapped image info, or nullptr. */
 const CachedImage* imageCached();
 
@@ -45,3 +45,6 @@ bool imageSlotErase(int slot);
 bool imageSlotWritePixels(int slot, size_t off, const uint8_t* data, size_t len);
 /** Writes the header (magic last) so the slot becomes visible. */
 bool imageSlotCommit(int slot, const String& name, uint16_t w, uint16_t h);
+
+/** Validate a complete animation from flash and commit its header last. */
+bool imageSlotCommitAnimation(int slot, const String& name, size_t bytes);

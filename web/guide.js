@@ -18,7 +18,7 @@
     ['charge','Apaga y carga el clip',
       'Mantén presionado <b>arriba durante 2 segundos</b> hasta que se apague la pantalla. Para cargarlo, quítatelo del pelo y conecta el cable <b>USB-C</b> entre los dos botones.'],
     ['bluetooth','Personaliza tu clip', supported
-      ? 'Con el clip encendido, mantén presionado <b>abajo 1 segundo</b>. Toca «Conectar mi clip» y elige <b>Domi-Clip</b> antes de que pase un minuto. Te mostraré cómo cambiar tus mensajes.'
+      ? 'Con el clip encendido, mantén presionado <b>abajo 1 segundo</b>. Toca «Conectar mi clip» y elige <b>Domi-Clip</b> antes de que pase un minuto. Te mostraré cómo editar mensajes y subir <b>GIFs animados</b>.'
       : 'Este navegador no puede conectar el clip por Bluetooth. Copia el enlace y ábrelo en <b>Chrome en Android o en un computador compatible</b>. Llegarás a este mismo paso.'],
   ];
   let index=0;

@@ -97,7 +97,8 @@
   D.mini=(m,animate=false)=>{
     const missing=m.bg==='image' && !D.photos.has(m.image);
     const scene=m.bg==='xmas'?'tree':missing && D.postcards.lookup(m.image)?.scene;
-    const art=scene ? D.postcards.picture(scene) : null;
+    const frames=m.bg==='image' && D.photos.get(m.image)?.frames;
+    const art=frames ? D.animation.picture(frames) : scene ? D.postcards.picture(scene) : null;
     const label=caption(m);
     if (scene && m.font==='efont' && !m.autoSize) {
       label.classList.add('pixel-caption');

@@ -16,6 +16,10 @@
   const dbPreview = D.debounce(async () => {
     if (ov.hidden || state.trial || !state.online || D.saving || D.bytes(draft.text)>200) return;
     if (draft.bg === 'image' && (D.photos.has(draft.image) || D.postcards.lookup(draft.image)) && !state.status.images.includes(draft.image)) {
+      if (D.photos.get(draft.image)?.frames) {
+        stat.textContent = state.status.gif === 1 ? 'El GIF se enviará al guardar.' : 'Actualiza el clip en Ajustes para enviar GIFs animados.';
+        return;
+      }
       stat.textContent = D.postcards.lookup(draft.image) ? 'La ilustración se enviará al guardar.' : 'La foto se enviará al guardar.';
       return;
     }

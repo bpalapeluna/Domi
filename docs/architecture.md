@@ -30,6 +30,8 @@ flowchart LR
   Factory -->|Initialize missing factory backgrounds| Slots
   Browser -->|Save missing backgrounds| Encode[Photo and postcard RGB565 encoder]
   Encode --> BLE
+  Browser -->|Animated GIF| Frames[Composite patches and fit JPEG frames to one slot]
+  Frames -->|Save with GIF support| BLE
   Browser <-->|Web Bluetooth| BLE[NimBLE GATT]
   BLE --> Queue[bounded packet queue]
   Queue --> Loop[main loop commands]
@@ -57,8 +59,8 @@ flowchart LR
   PetDraw --> Sprite
   Mode -->|Messages| Config[playlist]
   Config <--> FS[(LittleFS config.json)]
-  Loop --> Slots[(RGB565 slots)]
-  Slots -->|mmap| Renderer
+  Loop --> Slots[(Image slots with RGB565 or DGA1)]
+  Slots -->|Mapped pixels or timed JPEG frame| Renderer
   Config --> Renderer[renderer + effects]
   Renderer --> Sprite[240×135 LGFX sprite] --> LCD[ST7789]
   Buttons[GPIO0 / GPIO35] --> Power[power + sleep]
@@ -70,6 +72,7 @@ flowchart LR
 
 - `web/meadow.js` draws the landscape at viewport size. `web/gift.js` draws the title and opens the letter and Bluetooth instructions. CSS animates two rows of `web/rocco-sheet.png`, a byte-for-byte copy of the original atlas. The web animation is independent of the installed edition and the pet save. The reduced-motion preference disables motion.
 - `web/main.js`, `editor.js`, `draw.js` and `settings.js` share the active workspace managed by `api.js`. `preview.js` approximates text and motion locally. Only the connected editor requests the real display preview. Imported photos stay in memory until a message references them during a connected save.
+- `web/gif.js` reads [GIF89a](https://giflib.sourceforge.net/gifstandard/GIF89a.html) frame rectangles and timing, decodes each patch locally and composites transparency and disposal. `web/animation.js` fits the adjusted frames to one slot. The gallery, editor and playlist loop the fitted frames in this tab. The guided editor highlights the upload in its second step. Previously flattened images require the original GIF again.
 - `web/postcards.js` supplies 16 editable Ideas. `postcard-art.js` and `postcard-scenes.js` draw 15 backgrounds and a thumbnail for the native rotating tree. Captions use the clip's text renderer, including live tokens. The editor checks fixed pixel text against the 240 × 135 display with the longest Spanish day name.
 - Built-in image names use `domi-p1-<scene>`. The gallery can reconstruct thumbnails from these identifiers after a reconnect. A connected save encodes each missing drawing once with the same RGB565 encoder as photos. Each distinct saved drawing uses one of 15 shared slots. Browsing and canceling new drawings use none. The tree uses `bg: "xmas"` and requires no image slot.
 - `web/trial.js` keeps example messages, settings and a separate photo map in this page's memory. Closing the workspace keeps saved examples until reload. Switching between trial and device clears the drawing surface. Trial mode has no Bluetooth operations, update polling, device status, power actions or backup import. A connection always reads the clip's configuration. The user can explicitly export a JSON backup, which excludes pixels.
@@ -149,7 +152,7 @@ Panel: ST7789 with native controller dimensions 135×240, offset_x 52, offset_y 
 | `src/renderer.*`, `text_render.*`, `tokens.*` | frame composition, text + text animations, {hora}/{fecha}/{bat}/{dia} |
 | `src/effects.*` | animated backgrounds |
 | `src/xmas*.cpp`, `xmas.h`, `xmas_internal.h`, `xmas_points.h` | `bg: "xmas"` 3D Christmas tree (1 px point cloud) |
-| `src/images.*` | slot validation, flash mapping and streamed writes |
+| `src/images.*`, `src/animation.h` | slot validation, flash mapping, streamed writes and time-based frame selection |
 | `src/ble.*`, `ble_commands.*` | GATT framing, queue, JSON commands and streamed uploads |
 | `src/ota.*`, `ota_policy.h`, `ota_verify.*` | Update state, bounds, PSA verification, inactive-slot writes and first-boot checks |
 | `tools/release.cjs`, `src/release.h` | Local signing, version and device verification key |
@@ -163,7 +166,11 @@ Libraries: LovyanGFX 1.3.1 (1.2.7 fails on core 3.x), ArduinoJson 7.2.0 and NimB
 
 Font IDs `ipa_sans`, `ipa_serif` and `efont` retain their original Latin-1 glyphs, including Spanish accents, ñ, ü, ¡ and ¿. The editor warns about characters outside this range. Other fonts are ASCII-only (transliterated).
 
-Images: stored in the `images` flash partition, one 64 KB slot each (32-byte header {magic 'DOMI', w, h, name[24]} + RGB565 BE pixels). Drawn straight from `esp_partition_mmap` of the active slot: zero RAM. Upload streams into the slot; header written last so a partial upload stays free.
+Each background occupies one 64 KiB slot in the `images` flash partition. A 32-byte header holds the magic, width, height and name[24]. Static `DOMI` slots contain big-endian RGB565 pixels. Animated `DGA1` slots contain a timed JPEG sequence. Both use [flash mapping](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/storage/partition.html). Upload writes the magic last so a partial transfer stays free.
+
+The DGA1 payload starts with the four ASCII magic bytes and four little-endian uint16 fields for total payload bytes, frame count, encoded width and encoded height. Each frame has a uint32 delay in milliseconds, uint16 byte count and one baseline JPEG. Firmware checks the length, timing, dimensions and marker boundaries before committing and when mapping the slot. Message elapsed time modulo the loop duration selects one frame. LovyanGFX draws it scaled to 240 × 135 on the existing sprite before text composition.
+
+GIF input limits are 16 MiB, 4096 px per axis, 4,194,304 canvas pixels, 600 frames and 180 million patch pixels. Browser sampling keeps up to 96 frames, interpreting delays under 20 ms as 100 ms. The encoder selects a 16:9 size from 240 × 135 down to 80 × 45 and combines adjacent frame times when necessary to fit 65,504 bytes. A single-frame GIF uses the still path. Animated uploads require at least two distinct rendered frames.
 
 Empty text is valid. Status polling does not reset the sleep timer. Saves write a temporary JSON file and rename it before replacing the live playlist and deleting unreferenced images. Staged photos use free slots with new names. Disconnect discards unsaved staged images. Power loss after an image header was committed can leave an orphan until the next save. With 15 slots occupied, save a shorter list before adding another photo.
 
@@ -233,7 +240,7 @@ response of `config` returns the normalized config).
 UUIDs use `fc6d000N-1480-47bc-a9ad-be69c301bc62` with N=1 service, 2 write (with response by default, without response for negotiated bursts), 3 read. Serialize transactions. All integer fields in binary headers are little-endian.
 
 - Write byte 0 then read the packet budget (ATT MTU minus 3, capped at 180). Recheck a submaximum budget before OTA in case negotiation finished after the first exchange. A single byte 2 means busy, retry the read.
-- Write 1 + uint16 byte length for UTF-8 JSON (max 20 KiB), or 4 for binary pixels after a successful image command. Write one or more packets prefixed by 2, then write 3 to finish.
+- Write 1 + uint16 byte length for UTF-8 JSON (max 20 KiB), or 4 for binary data after a successful `image` or `animation` command. Write one or more packets prefixed by 2, then write 3 to finish.
 - Read response pages. Byte 0 is a flag (0 final, 1 more, 2 busy), remaining bytes are JSON. Write 5 + uint16 cumulative payload offset for each next page. Decode when complete. Errors carry `{ok:false,error}`. An idle transfer expires after 30 seconds.
 - JSON envelope is `{op,body}`. State and status need no body.
 
@@ -246,15 +253,16 @@ UUIDs use `fc6d000N-1480-47bc-a9ad-be69c301bc62` with N=1 service, 2 write (with
 | time | epoch seconds and tz offset minutes | ok |
 | action | cmd = next, prev, goto (with i), sleep or reboot | ok, navigation enters Messages |
 | image | name, w, h | ok, then stream exactly 2 × w × h bytes of big-endian RGB565 |
+| animation | name, bytes | requires `status.gif == 1` (2.3.0 or later), then stream exactly `bytes` of DGA1 |
 | otaBegin | full signed manifest | ok after metadata verification and inactive slot preparation, optional fast=1 for burst support |
 | otaAbort | — | ok, discard transfer state and keep the current boot selection |
 | otaEnd | — | ok, reboot=true after all bytes and image checks pass |
 
 Status and config responses always report w=240 and h=135. Firmware loads and saves and browser imports normalize unsupported rotations to 1. Existing config files are updated on the next save. New drawings, previews and photo uploads use a 240×135 canvas. Stored images retain their original dimensions and tall backgrounds scale down to fit without rewriting the slot.
 
-Images use names matching `[a-z0-9_-]{1,24}`, dimensions 1–240 and at most 32,400 pixels. The four-byte canvas dimension header stays in the browser.
+Images use names matching `[a-z0-9_-]{1,24}`, dimensions 1–240 and at most 32,400 pixels. For static images the four-byte canvas dimension header stays in the browser. For animation the complete DGA1 payload is sent. Both retain the ordinary image name in the playlist.
 
-`status`: `{"version","ota":1,"batV","batPct","usb","fsFree","fsTotal","images":[names],"w","h","uptime","clients"}`.
+`status`: `{"version","ota":1,"gif":1,"batV","batPct","usb","fsFree","fsTotal","images":[names],"w","h","uptime","clients"}`.
 `fonts`: `[{"id","label","latin1"}]` — `latin1:false` fonts are ASCII only; firmware
 transliterates accents (á→a, ñ→n, ¿¡ dropped) for those.
 

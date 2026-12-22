@@ -1,4 +1,4 @@
-/* Draw / photo -> RGB565 image upload + gallery. */
+/* Drawing, photo and animated GIF workspace. */
 (() => {
   const { h, state } = D;
   const TOOLS = [['brush', 'Pincel'], ['eraser', 'Borrar'], ['fill', 'Rellenar'], ['line', 'Línea'], ['rect', 'Cuadro'], ['ellipse', 'Óvalo'], ['text', 'Texto']];
@@ -88,9 +88,9 @@
     ['pointerup', 'pointercancel'].forEach((ev) => cv.addEventListener(ev, () => { drawing = false; }));
   }
 
-  // ---- photo ----
-  function drawPhoto() {
-    const { img, rot, cover, br, ct } = ph, odd = rot % 2, sw = odd ? img.height : img.width, sh = odd ? img.width : img.height;
+  const drawPhoto=()=>paint(ctx,ph.img,ph);
+  function paint(ctx,img,{rot,cover,br,ct}) {
+    const odd = rot % 2, sw = odd ? img.height : img.width, sh = odd ? img.width : img.height;
     const k = cover ? Math.max(W / sw, H / sh) : Math.min(W / sw, H / sh);
     ctx.save();
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
@@ -103,9 +103,11 @@
     for (let i = 0; i < d.length; i += 4) for (let c = 0; c < 3; c++) d[i + c] = f * (d[i + c] - 128) + 128 + br * 1.5;
     ctx.putImageData(im, 0, 0);
   }
-  let photoRequest = 0;
+  let photoRequest = 0, addButton;
   function finishPhoto() {
     photoRequest++;
+    resetUpload();
+    ph?.stop?.();
     ph?.img.close?.();
     ph = null;
     renderPhotoBox();
@@ -123,54 +125,88 @@
     });
   }
 
-  /** Decode the file locally, keeping the canvas and undo history intact until it is ready. */
+  const decode=file=>typeof createImageBitmap === 'function'
+    ? createImageBitmap(file).catch(() => readPhotoAsDataURL(file)) : readPhotoAsDataURL(file);
+
+  /** Decode before touching the previous canvas. Discard a late answer after undo or workspace change. */
   async function loadPhoto(file) {
     if (!file) return;
-    const request = ++photoRequest;
-    let img;
+    const request=++photoRequest, current=()=>request===photoRequest;
+    resetUpload();
+    addButton.disabled=true;
+    addButton.textContent='Abriendo imagen…';
     try {
-      img = typeof createImageBitmap === 'function'
-        ? await createImageBitmap(file).catch(() => readPhotoAsDataURL(file))
-        : await readPhotoAsDataURL(file);
-    } catch (error) {
-      if (request === photoRequest) D.toast(error.message, 'err');
-      return;
+      const animated=D.gif && await D.gif.matches(file);
+      const frames=animated && await D.gif.load(file,decode,current);
+      if(!current()) return;
+      const img=frames ? frames[0].img : await decode(file);
+      if(!current()) return img.close?.();
+      push();
+      ph?.stop?.();
+      ph?.img.close?.();
+      ph={img,frames,rot:0,cover:false,br:0,ct:0};
+      if(frames) ph.stop=D.animation.play(cv,frames,frame=>{ph.img=frame;drawPhoto();});
+      else drawPhoto();
+      renderPhotoBox();
+    } catch(error) {
+      if(current()) D.toast(error.message,'err');
+    } finally {
+      if(current()) resetUpload();
     }
-    if (request !== photoRequest) return img.close?.();
-    push();
-    ph?.img.close?.();
-    ph = { img, rot: 0, cover: false, br: 0, ct: 0 };
-    drawPhoto();
-    renderPhotoBox();
   }
   function renderPhotoBox() {
     if (!ph) return photoBox.replaceChildren();
+    if(ph.collapsed) return photoBox.replaceChildren(h('div',{class:'row wrap'},
+      h('button',{class:'btn ghost',onclick:()=>{ph.collapsed=false;renderPhotoBox();}},'Ajustar GIF'),
+      h('button',{class:'btn ghost',onclick:finishPhoto},'Dejar foto fija')));
     const slide = (lab, k) => h('label', { class: 'field' }, h('span', { class: 'lbl' }, lab),
       h('input', { type: 'range', min: -100, max: 100, value: ph[k], oninput: (e) => { ph[k] = +e.target.value; drawPhoto(); } }));
-    photoBox.replaceChildren(h('div', { class: 'sec' }, h('h3', {}, 'Ajustar foto'),
+    photoBox.replaceChildren(h('div', { class: 'sec' }, h('h3', {}, ph.frames?'GIF animado':'Ajustar foto'),
+      ph.frames ? h('p',{class:'hint'},state.online && state.status.gif!==1 ?
+        'Para enviar el GIF, actualiza tu clip desde Ajustes.' :
+        'Se reproduce en bucle. Si es grande, se adapta al espacio del clip.') : null,
       h('div', { class: 'chips seg' }, [[false, 'Ajustar'], [true, 'Recortar']].map(([v, l]) =>
         h('button', { type: 'button', class: 'chip' + (ph.cover === v ? ' on' : ''), onclick: () => { ph.cover = v; drawPhoto(); renderPhotoBox(); } }, l))),
       slide('Brillo', 'br'), slide('Contraste', 'ct'),
       h('div', { class: 'row' },
         h('button', { class: 'btn ghost', onclick: () => { ph.rot = (ph.rot + 1) % 4; drawPhoto(); } }, '↻ Girar'),
-        h('button', { class: 'btn', onclick: finishPhoto }, 'Listo'))));
+        h('button',{class:'btn',onclick:ph.frames?()=>{ph.collapsed=true;renderPhotoBox();}:finishPhoto},'Listo'))));
   }
 
-  // ---- upload / gallery ----
   function encode(source=ctx) {
     const px = source.getImageData(0, 0, W, H).data, buf = new ArrayBuffer(4 + W * H * 2), dv = new DataView(buf);
     dv.setUint16(0, W, true); dv.setUint16(2, H, true);
     for (let i = 0, o = 4; i < px.length; i += 4, o += 2) dv.setUint16(o, ((px[i] & 0xF8) << 8) | ((px[i + 1] & 0xFC) << 3) | (px[i + 2] >> 3), false);
     return buf;
   }
+  function resetUpload() {
+    addButton.disabled=photoBox.inert=false;
+    addButton.textContent='Añadir a la galería';
+  }
   async function upload() {
-    finishPhoto();
-    const name = slug(nameIn.value) || 'dibujo-' + Date.now();
+    const name = slug(nameIn.value) || (ph?.frames?'gif-':'dibujo-') + Date.now();
     if (D.postcards.lookup(name) || D.images().includes(name)) return D.toast('Elige otro nombre para conservar la foto actual.', 'err');
-    D.photos.set(name, { buffer: encode(), thumb: cv.toDataURL('image/png') });
+    let photo;
+    if (ph?.frames) {
+      const edits={...ph}, request=photoRequest, current=()=>request===photoRequest;
+      addButton.disabled=photoBox.inert=true;
+      addButton.textContent='Preparando GIF…';
+      try {
+        photo=await D.animation.encode(ph.frames,(pen,img)=>paint(pen,img,edits),current);
+        if(!current() || !photo) return;
+      } catch(error) {
+        if(current()) D.toast(error.message,'err');
+        return;
+      } finally { if(current()) resetUpload(); }
+    } else {
+      finishPhoto();
+      photo={buffer:encode(),thumb:cv.toDataURL('image/png')};
+    }
+    D.photos.set(name,photo);
     nameIn.value = '';
     renderGallery();
-    if (await D.ask('Foto lista en esta pestaña. ¿Usarla como fondo de un mensaje?', 'Usar como fondo')) useBg(name);
+    const ready=photo.frames?'GIF listo. ¿Usarlo como fondo de un mensaje?':'Foto lista en esta pestaña. ¿Usarla como fondo de un mensaje?';
+    if(await D.ask(ready,'Usar como fondo')) useBg(name);
   }
   function useBg(name) {
     const msgs = state.config.messages, i = msgs.findIndex((m) => m.bg === 'image' && m.image === name);
@@ -186,6 +222,8 @@
     renderGallery();
   }
   function galleryImage(name) {
+    const frames=D.photos.get(name)?.frames;
+    if(frames) return D.animation.picture(frames);
     const card=D.postcards.lookup(name);
     return card ? D.postcards.picture(card.scene) : h('div',{class:'ph'},D.icon('image'));
   }
@@ -198,7 +236,6 @@
           state.status.images.includes(n) ? h('small', { class: 'hint' }, 'En el clip') : h('button', { class: 'ib', 'aria-label': 'Borrar ' + n, onclick: () => remove(n) }, D.icon('trash')))))));
   }
 
-  // ---- UI ----
   function renderOpts() {
     optBox.replaceChildren(
       tool === 'text' ? h('div', { class: 'field' }, h('input', { type: 'text', value: txt, maxlength: 30, 'aria-label': 'Texto a estampar', oninput: (e) => { txt = e.target.value; } }),
@@ -216,7 +253,8 @@
     const toolBtns = () => h('div', { class: 'chips', role: 'radiogroup', 'aria-label': 'Herramienta' }, TOOLS.map(([t, l]) =>
       h('button', { type: 'button', role: 'radio', class: 'chip' + (tool === t ? ' on' : ''), 'aria-checked': tool === t, onclick: () => { tool = t; tb.replaceWith((tb = toolBtns())); renderOpts(); } }, l)));
     let tb = toolBtns();
-    const picker=h('label', {class:'btn sm'}, 'Subir foto',
+    addButton=h('button',{class:'btn',onclick:upload},'Añadir a la galería');
+    const picker=h('label', {class:'btn sm'}, 'Subir foto o GIF',
       h('input',{type:'file',class:'file',accept:'image/*',onchange:e=>{loadPhoto(e.target.files[0]);e.target.value='';}}));
     const tools=h('div',{class:'stack paint'},tb,optBox,
       h('div',{class:'colorrow'},
@@ -236,8 +274,8 @@
         h('div',{class:'stack'},photoBox,tools)),
       h('div',{class:'add-image'},
         h('label',{class:'field'},h('span',{class:'lbl'},'Nombre de la imagen'),nameIn),
-        h('button',{class:'btn',onclick:upload},'Añadir a la galería')),
-      h('p',{class:'hint'},'La galería dura hasta que cierres esta pestaña. Al guardar un mensaje con una foto, la foto se envía al clip si está conectado.'),
+        addButton),
+      h('p',{class:'hint'},'La galería dura hasta que cierres esta pestaña. Las fotos y los GIFs se envían al clip al guardar el mensaje.'),
       gal);
     initCanvas(); bindCanvas(); renderOpts(); renderGallery();
     let owner=D.photos;
@@ -250,6 +288,7 @@
       initCanvas();
       renderOpts();
     });
+    D.on('leave',()=>{photoRequest++;resetUpload();});
     D.on('state', renderGallery);
   }
 
