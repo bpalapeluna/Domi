@@ -1,6 +1,8 @@
 # TODO
 
-[WIP] high: Await owner review of GIF playback and the editor tour. Signed 2.3.0 for installation by Bluetooth only. Verify a freshly uploaded GIF, text overlay, playback after disconnect and persistence on the physical clip. Local checks include 70 tests, Chrome and WebKit motion, firmware JPEG decoding and simulated BLE and update recovery. [web/gif.js, web/animation.js, web/draw.js, web/tour.js, src/animation.h, src/images.cpp, web/firmware/, test/gif.test.cjs]
+[WIP] high: Await owner review of the local gallery. Confirm ten backgrounds remain after reopening the same phone browser and only the two referenced by saved messages occupy the clip. Chrome and WebKit passed the simulated GATT workflow, including an animated GIF, replacement, reuse, local deletion and blocked storage. All 75 tests passed. [web/gallery.js, web/backgrounds.js, web/draw.js, web/animation.js, web/api.js, web/trial.js, test/gallery.test.cjs]
+
+[] high: Await owner review of GIF playback and the editor tour. Signed 2.3.0 for installation by Bluetooth only. Verify a freshly uploaded GIF, text overlay, playback after disconnect and persistence on the physical clip. Local checks include 70 tests, Chrome and WebKit motion, firmware JPEG decoding and simulated BLE and update recovery. [web/gif.js, web/animation.js, web/draw.js, web/tour.js, src/animation.h, src/images.cpp, web/firmware/, test/gif.test.cjs]
 
 [] high: Await owner review of six first-visit videos, the four-step editor tour and revised Christmas cards. Check the printed QR, clamp orientation and Bluetooth on the gift. Local checks covered 65 tests, 11 layouts, playback in Chrome and WebKit, simulated GATT with cancellation, retry and editor replay. [tools/guide/, web/guide.*, web/api.js, web/tour.js, test/guide.test.cjs, output/pdf/]
 

@@ -1,5 +1,10 @@
 # Decisions
 
+## 2026-12-22 — Persistent browser gallery
+- Domi wants to keep every background she adds and send only the ones used by saved messages. Use IndexedDB for binary data under the gift origin. The examples and the connected editor share explicit gallery additions. Keep example messages and settings isolated, and reset the unsaved canvas when switching modes.
+- Store the prepared bytes once so a background can return to the clip without the original file. Rebuild the GIF preview from the stored sequence. Give new backgrounds a stable unique identifier separate from the display name to avoid matching unrelated images on another phone.
+- Leave the firmware and transfer protocol unchanged. Pruning unused clip slots never removes a browser record. Local removal requires an explicit action, and storage errors must be visible.
+
 ## 2026-12-22 — Animated GIFs as offline message backgrounds
 - Keep one image slot per animation, the existing playlist, power behavior and flash layout. The browser composites GIF frames locally, preserves frame timing and adapts baseline JPEG size and sampling to the slot. The screen loops with message elapsed time, independent of text motion or the phone. Reuse LovyanGFX and avoid a second full-size framebuffer.
 - Advertise support explicitly. Use a distinct upload command and slot tag so older receivers cannot accept animation bytes as pixels. Check the mapped payload before committing the slot and again on load. Keep old photos and factory images byte-compatible.

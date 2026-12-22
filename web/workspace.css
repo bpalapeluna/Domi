@@ -66,11 +66,15 @@
 .add-image{gap:1rem;align-items:end;flex-wrap:wrap;margin-bottom:.8rem}
 .add-image label{flex:1 1 12rem}
 .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(168px,100%),1fr));gap:1.5rem}
-.gitem{display:grid;gap:.8rem;align-content:start;min-width:0}
+.gitem{display:grid;grid-template-rows:auto 1fr auto;gap:.8rem;align-content:start;min-width:0}
 .gitem .ph{display:grid;place-items:center}
 .gitem .ph svg{color:var(--line);width:35px}
 .gitem img{object-fit:cover;image-rendering:pixelated}
 .gitem strong{font-size:.94rem}
+.gitem .hint{display:block;font-size:.82rem}
+.gitem .row{align-self:end}
+.gallery{scroll-margin-top:1.4rem}
+.gallery .gal{margin-top:.5rem}
 #v-set{max-width:780px;margin:auto}
 #v-set .sec{gap:.72rem}
 #v-set .sec .row,#v-set .seg,#v-set .sec>.btn{align-self:flex-start}

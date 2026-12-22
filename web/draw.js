@@ -8,7 +8,6 @@
   let stack = [], drawing = false, start, last, ph = null, root, optBox, photoBox, gal, nameIn, undoBtn;
 
   const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
-  const slug = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24);
   const push = () => { if (stack.length >= 20) stack.shift(); stack.push(ctx.getImageData(0, 0, W, H)); undoBtn.disabled = false; };
   const undo = () => { finishPhoto(); const s = stack.pop(); if (s) ctx.putImageData(s, 0, 0); undoBtn.disabled = !stack.length; };
   const fillAll = (c) => { push(); ctx.fillStyle = c; ctx.fillRect(0, 0, W, H); };
@@ -183,57 +182,29 @@
     addButton.disabled=photoBox.inert=false;
     addButton.textContent='Añadir a la galería';
   }
+  /** Wait for the local write before offering to start a message. */
   async function upload() {
-    const name = slug(nameIn.value) || (ph?.frames?'gif-':'dibujo-') + Date.now();
-    if (D.postcards.lookup(name) || D.images().includes(name)) return D.toast('Elige otro nombre para conservar la foto actual.', 'err');
-    let photo;
-    if (ph?.frames) {
-      const edits={...ph}, request=photoRequest, current=()=>request===photoRequest;
-      addButton.disabled=photoBox.inert=true;
-      addButton.textContent='Preparando GIF…';
-      try {
-        photo=await D.animation.encode(ph.frames,(pen,img)=>paint(pen,img,edits),current);
-        if(!current() || !photo) return;
-      } catch(error) {
-        if(current()) D.toast(error.message,'err');
-        return;
-      } finally { if(current()) resetUpload(); }
-    } else {
-      finishPhoto();
-      photo={buffer:encode(),thumb:cv.toDataURL('image/png')};
-    }
-    D.photos.set(name,photo);
-    nameIn.value = '';
-    renderGallery();
-    const ready=photo.frames?'GIF listo. ¿Usarlo como fondo de un mensaje?':'Foto lista en esta pestaña. ¿Usarla como fondo de un mensaje?';
-    if(await D.ask(ready,'Usar como fondo')) useBg(name);
-  }
-  function useBg(name) {
-    const msgs = state.config.messages, i = msgs.findIndex((m) => m.bg === 'image' && m.image === name);
-    if (i >= 0) return D.editor.open(i);
-    D.editor.open(msgs.length, D.newMessage({ name: name.slice(0, 24), text: '', bg: 'image', image: name }));
-  }
-  async function remove(name) {
-    if (state.config.messages.some(m=>m.bg==='image' && m.image===name))
-      return D.toast('Cambia primero el fondo de los mensajes que usan esta imagen.','info');
-    if (state.status.images.includes(name)) return D.toast('Al guardar la lista se eliminan del clip los fondos sin uso.', 'info');
-    if (!await D.ask('¿Quitar esta foto de la pestaña?', 'Quitar', true)) return;
-    D.photos.delete(name);
-    renderGallery();
-  }
-  function galleryImage(name) {
-    const frames=D.photos.get(name)?.frames;
-    if(frames) return D.animation.picture(frames);
-    const card=D.postcards.lookup(name);
-    return card ? D.postcards.picture(card.scene) : h('div',{class:'ph'},D.icon('image'));
-  }
-  function renderGallery() {
-    const imgs = D.images();
-    gal.replaceChildren(h('h3', {}, `Mis imágenes (${imgs.length})`), imgs.length ? '' : h('p', { class: 'hint' }, 'Todavía no hay imágenes.'),
-      h('div', { class: 'gal' }, imgs.map((n) => h('div', { class: 'gitem' },
-        D.photos.get(n)?.thumb ? h('img', { src: D.photos.get(n)?.thumb, alt: n }) : galleryImage(n), h('strong', {}, D.postcards.lookup(n)?.name || n),
-        h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: () => useBg(n) }, 'Fondo'),
-          state.status.images.includes(n) ? h('small', { class: 'hint' }, 'En el clip') : h('button', { class: 'ib', 'aria-label': 'Borrar ' + n, onclick: () => remove(n) }, D.icon('trash')))))));
+    const input=nameIn.value, edits=ph?.frames ? {...ph} : null;
+    if(!edits) finishPhoto();
+    const request=photoRequest, current=()=>request===photoRequest;
+    addButton.disabled=photoBox.inert=true;
+    addButton.textContent=edits?'Preparando GIF…':'Guardando…';
+    try {
+      const photo=edits
+        ? await D.animation.encode(edits.frames,(pen,img)=>paint(pen,img,edits),current)
+        : {buffer:encode(),thumb:cv.toDataURL('image/png')};
+      if(!current() || !photo) return;
+      const id=await D.gallery.add(input,photo);
+      if(!current()) return;
+      if(nameIn.value===input) nameIn.value='';
+      const local=D.photos.get(id).temporary
+        ? 'No se pudo guardar en este navegador. El fondo solo durará en esta pestaña.'
+        : 'Guardado en la galería de este navegador.';
+      const use=await D.ask(local+' ¿Lo usas ahora en un mensaje?','Usar como fondo',false,'Ahora no');
+      if(use && current()) D.backgrounds.useBg(id);
+    } catch(error) {
+      if(current()) D.toast(error.message,'err');
+    } finally { if(current()) resetUpload(); }
   }
 
   function renderOpts() {
@@ -247,7 +218,12 @@
   function mount(c) {
     root = c;
     cv = h('canvas', { class: 'cv', 'aria-label': 'Lienzo de dibujo' });
-    optBox = h('div', {}); photoBox = h('div', {class:'photo'}); gal = h('section', { class:'sec gallery' });
+    optBox = h('div', {}); photoBox = h('div', {class:'photo'}); gal = h('section', { class:'sec gallery',tabindex:-1 });
+    const jump=h('button',{class:'btn ghost sm',onclick:()=>{
+      gal.focus({preventScroll:true});
+      gal.scrollIntoView({block:'start'});
+    }});
+    const renderGallery=()=>D.backgrounds.render(gal,jump);
     nameIn = h('input', { type: 'text', maxlength: 24, placeholder: 'mi-dibujo', 'aria-label': 'Nombre de la imagen' });
     undoBtn = h('button', { class: 'btn ghost sm', disabled: true, onclick: undo }, 'Deshacer');
     const toolBtns = () => h('div', { class: 'chips', role: 'radiogroup', 'aria-label': 'Herramienta' }, TOOLS.map(([t, l]) =>
@@ -267,7 +243,7 @@
           if(await D.ask('¿Borrar todo el dibujo?','Limpiar',true)){bgc='#000000';fillAll(bgc);}
         }},'Limpiar')));
     root.append(
-      h('div',{class:'hd'},h('h2',{},'Fotos y dibujos'),picker),
+      h('div',{class:'hd'},h('h2',{},'Fotos y dibujos'),h('div',{class:'row wrap'},jump,picker)),
       h('div',{class:'studio'},
         h('div',{class:'stack canvas-block'},h('div',{class:'cvwrap'},cv),
           h('div',{class:'row'},h('small',{class:'hint'},'240 × 135 px'),undoBtn)),
@@ -275,13 +251,13 @@
       h('div',{class:'add-image'},
         h('label',{class:'field'},h('span',{class:'lbl'},'Nombre de la imagen'),nameIn),
         addButton),
-      h('p',{class:'hint'},'La galería dura hasta que cierres esta pestaña. Las fotos y los GIFs se envían al clip al guardar el mensaje.'),
+      h('p',{class:'hint'},'Tus fondos se guardan en este navegador. El clip solo recibe los que uses al guardar tus mensajes.'),
       gal);
     initCanvas(); bindCanvas(); renderOpts(); renderGallery();
-    let owner=D.photos;
+    let owner=state.trial;
     D.on('workspace',()=>{
-      if(owner===D.photos) return;
-      owner=D.photos;
+      if(owner===state.trial) return;
+      owner=state.trial;
       nameIn.value='';
       bgc='#000000';
       txt='Hola';
@@ -290,7 +266,8 @@
     });
     D.on('leave',()=>{photoRequest++;resetUpload();});
     D.on('state', renderGallery);
+    D.on('gallery', renderGallery);
   }
 
-  D.draw = { mount, useBg, encode };
+  D.draw = { mount, encode };
 })();

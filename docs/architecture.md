@@ -22,16 +22,16 @@ flowchart LR
   Browser -->|Guided or first connection| Tips[Walkthrough on live tabs]
   Tips -->|Finish| Browser
   Tips -->|Dismiss or finish| Seen
-  Welcome -->|View examples| Playground[Editor with tab-only drafts and gallery]
+  Welcome -->|Gallery and examples| Playground[Editor with tab-only example messages]
+  Playground <-->|Add and reuse backgrounds| Gallery[(IndexedDB on this browser)]
+  Gallery <-->|Add and reuse backgrounds| Browser
   Welcome -->|Connect and choose Domi-Clip| Browser[Connected editor + canvas]
   Cards[Local postcard collection] -->|Editable draft| Playground
   Cards -->|Editable draft| Browser
   Cards -->|Generate battery and reading scenes| Factory[Compressed RGB565 runs in firmware]
   Factory -->|Initialize missing factory backgrounds| Slots
-  Browser -->|Save missing backgrounds| Encode[Photo and postcard RGB565 encoder]
-  Encode --> BLE
-  Browser -->|Animated GIF| Frames[Composite patches and fit JPEG frames to one slot]
-  Frames -->|Save with GIF support| BLE
+  Browser -->|Save connected playlist| Used[Missing referenced RGB565 or DGA1 images only]
+  Used -->|Upload once before committing the playlist| BLE
   Browser <-->|Web Bluetooth| BLE[NimBLE GATT]
   BLE --> Queue[bounded packet queue]
   Queue --> Loop[main loop commands]
@@ -71,13 +71,20 @@ flowchart LR
 ### Web editor
 
 - `web/meadow.js` draws the landscape at viewport size. `web/gift.js` draws the title and opens the letter and Bluetooth instructions. CSS animates two rows of `web/rocco-sheet.png`, a byte-for-byte copy of the original atlas. The web animation is independent of the installed edition and the pet save. The reduced-motion preference disables motion.
-- `web/main.js`, `editor.js`, `draw.js` and `settings.js` share the active workspace managed by `api.js`. `preview.js` approximates text and motion locally. Only the connected editor requests the real display preview. Imported photos stay in memory until a message references them during a connected save.
-- `web/gif.js` reads [GIF89a](https://giflib.sourceforge.net/gifstandard/GIF89a.html) frame rectangles and timing, decodes each patch locally and composites transparency and disposal. `web/animation.js` fits the adjusted frames to one slot. The gallery, editor and playlist loop the fitted frames in this tab. The guided editor highlights the upload in its second step. Previously flattened images require the original GIF again.
+- `web/main.js`, `editor.js`, `draw.js` and `settings.js` share the active workspace managed by `api.js`. `preview.js` approximates text and motion locally. Only the connected editor requests the real display preview. The canvas is a draft. Adding a background writes to this browser. Saving a connected playlist uploads only missing referenced assets, once per ID.
+- `web/gif.js` reads [GIF89a](https://giflib.sourceforge.net/gifstandard/GIF89a.html) frame rectangles and timing, decodes each patch locally and composites transparency and disposal. `web/animation.js` fits the adjusted frames to one slot. The gallery, editor and playlist loop the fitted frames, including those decoded from saved DGA1 bytes after reload. The guided editor highlights the upload in its second step. Previously flattened images require the original GIF again.
 - `web/postcards.js` supplies 16 editable Ideas. `postcard-art.js` and `postcard-scenes.js` draw 15 backgrounds and a thumbnail for the native rotating tree. Captions use the clip's text renderer, including live tokens. The editor checks fixed pixel text against the 240 × 135 display with the longest Spanish day name.
 - Built-in image names use `domi-p1-<scene>`. The gallery can reconstruct thumbnails from these identifiers after a reconnect. A connected save encodes each missing drawing once with the same RGB565 encoder as photos. Each distinct saved drawing uses one of 15 shared slots. Browsing and canceling new drawings use none. The tree uses `bg: "xmas"` and requires no image slot.
-- `web/trial.js` keeps example messages, settings and a separate photo map in this page's memory. Closing the workspace keeps saved examples until reload. Switching between trial and device clears the drawing surface. Trial mode has no Bluetooth operations, update polling, device status, power actions or backup import. A connection always reads the clip's configuration. The user can explicitly export a JSON backup, which excludes pixels.
+- `web/trial.js` keeps example messages and settings in this page's memory. It opens on the drawing tab with the same saved backgrounds as the connected editor. Closing the workspace keeps saved examples until reload. Switching between trial and device clears the drawing surface. Trial mode has no Bluetooth operations, update polling, device status, power actions or backup import. A connection always reads the clip's configuration. The user can explicitly export a JSON backup, which excludes pixels.
 - A new trial and a fresh clip use the battery and rainy afternoon postcards in that order, each for 12 seconds. The battery percentage is a live token. The trial shows an offline label when no device reading is available. The Ideas catalog remains independent.
 - Serve `web/fonts/` with its licenses. The Latin variable WOFF2 files come from `@fontsource-variable/nunito` and `@fontsource-variable/pixelify-sans` 5.3.1 (SIL OFL 1.1). No external font requests or runtime packages are needed.
+
+### Browser gallery schema and lifecycle
+
+- `web/gallery.js` opens IndexedDB `domi-gallery` version 1. The `backgrounds` store uses `id` as its key and a unique index on `slug` for normalized names. Each record holds a label, creation time in milliseconds, a prepared binary buffer and an optional PNG data URL for static previews. The buffer is a 240 × 135 RGB565 upload with its four-byte header or a complete DGA1 sequence. The original file stays with its owner.
+- An ID combines up to 12 permitted name characters with two hyphens and ten random hexadecimal digits. The clip stores that ID in the existing image field. The local display name is independent of the ID. Two phones can each name a different image the same way. No server account or cloud copy is involved.
+- `web/backgrounds.js` merges local records with the connected slot list by ID. An unknown custom slot has an identifier and a placeholder because the protocol cannot retrieve pixels. Saving the last message change that drops a reference frees the clip slot after confirmation. Only explicit gallery deletion removes a local record.
+- Add and delete operations wait for transaction completion. An unavailable store or failed insert leaves a visibly temporary item. Invalid records are skipped with a warning. The gallery belongs to this origin and browser profile. Clearing site data, private browsing and [browser storage limits](https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria) can remove local copies.
 
 ### First visit and printed cards
 
@@ -95,7 +102,7 @@ flowchart LR
 - The owner's GitHub push triggers the existing static deployment of `web/` to HTTPS. Serve index.html, its siblings, the entire firmware directory and `web/guide/` at the same relative paths. Serve MP4 as `video/mp4` with byte range support for seeking. The local Python preview may ignore range requests. The editor needs no hosted build or backend. Web Bluetooth requires a compatible browser such as [Chrome on Android](https://developer.chrome.com/docs/capabilities/bluetooth). Safari on iOS lacks this API. Local development can use localhost.
 - One-time USB migration for 2.1.0 and earlier: export settings first, retain original pictures and use `pnpm exec "$HOME/.platformio/penv/bin/pio" run -e lilygo-t-display -t upload` on the identified classic T-Display. This installs the bootloader, two-slot table and update receiver. Do not erase flash or upload a filesystem. The application file served by the editor alone cannot migrate the table. The pre-build hook creates compact fonts from the installed LovyanGFX dependency.
 - Hold the select button (bottom in default landscape) for one second after boot. Click “Conectar mi clip” in the last chapter or “Conectar por Bluetooth” in the ordinary pairing dialog. Select Domi-Clip within 60 seconds. One central at a time. The window limits discovery but there is no pairing PIN or authenticated client identity. Use in a trusted location. Disconnect and hold again to reopen.
-- Run `pnpm test` for protocol, layout, font, sprite and game tests. Host tests use Python 3 and a C++17 compiler (`CXX` or `c++`). On hardware verify a full photo, interrupted transfer, restart, cleanup, 180° flip and deep sleep. Keep originals separately. Browser drafts only last for the tab and JSON backups omit pixels.
+- Run `pnpm test` for protocol, layout, font, sprite and game tests. Host tests use Python 3 and a C++17 compiler (`CXX` or `c++`). On hardware verify a full photo, interrupted transfer, restart, cleanup, 180° flip and deep sleep. Keep originals separately. Example drafts expire with the tab. JSON backups omit gallery pixels.
 
 ### Factory initialization
 

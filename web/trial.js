@@ -1,8 +1,7 @@
-/** Independent, in-memory playground. It has no device or network operations. */
+/** Example messages stay in memory. Explicitly saved backgrounds belong to the browser gallery. */
 (() => {
   const {state} = D;
-  const photos = new Map();
-  let clipPhotos, config;
+  let config;
   const fonts = [
     ['efont','Pixel'],['ipa_sans','Sans'],['ipa_serif','Serif'],['sans_b','Sans negrita'],
     ['sans_i','Sans cursiva'],['serif_b','Serif negrita'],['mono','Mono'],['mono_b','Mono negrita'],
@@ -17,8 +16,6 @@
 
   function enter() {
     if (state.online || state.trial || D.saving || D.updating || D.connecting) return;
-    clipPhotos=D.photos;
-    D.photos=photos;
     config ??= initial();
     Object.assign(state,{trial:true, config:D.clone(config), status:{images:[]}, fonts});
     D.workspace(true);
@@ -27,7 +24,6 @@
   function leave() {
     if (!state.trial || D.saving) return;
     config=D.clone(state.config);
-    D.photos=clipPhotos;
     Object.assign(state,{trial:false,config:null,status:{},fonts:[]});
     D.workspace(false);
   }

@@ -54,7 +54,7 @@ test('a fresh clip and the trial match the battery and rainy afternoon postcards
   execFileSync(exe);
 });
 
-test('Domi can try the editor without touching the real playlist or photo map', async () => {
+test('examples share saved backgrounds without writing the real playlist', async () => {
   const D = startup();
   const photos = D.photos, saved = D.newMessage({text:'En el clip'});
   photos.set('original',{});
@@ -62,7 +62,7 @@ test('Domi can try the editor without touching the real playlist or photo map', 
   D.trial.enter();
   assert.equal(D.state.online,false);
   assert.equal(D.state.trial,true);
-  assert.equal(D.images().length,0);
+  assert.deepEqual([...D.images()],['original']);
   D.photos.set('local',{});
   const cfg = D.clone(D.state.config);
   cfg.messages[0].text = 'Solo en esta pestaña';
@@ -72,12 +72,12 @@ test('Domi can try the editor without touching the real playlist or photo map', 
   D.trial.leave();
   assert.equal(D.state.trial,false);
   assert.equal(D.photos,photos);
-  assert.deepEqual([...photos.keys()],['original']);
+  assert.deepEqual([...photos.keys()],['original','local']);
   assert.equal(saved.text,'En el clip');
   assert.equal(await D.saveConfig(cfg),false);
   D.trial.enter();
   assert.equal(D.state.config.messages[0].text,'Solo en esta pestaña');
-  assert.equal(D.images()[0],'local');
+  assert.deepEqual([...D.images()],['original','local']);
 });
 
 test('trial respects device limits and cannot take over an active clip', async () => {

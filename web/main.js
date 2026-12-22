@@ -65,7 +65,7 @@
       h('div',{class:'hd'},
         h('h2',{},'Tus mensajes ',h('small',{class:'count'},n+'/'+MAX)),
         h('button',{class:'btn new',disabled:n>=MAX,onclick:()=>D.editor.open(n)},D.icon('plus'),'Nuevo mensaje')),
-      state.trial ? h('p',{class:'hint'},'Puedes jugar con estos ejemplos. Los cambios se quedan en esta pestaña.') : '',
+      state.trial ? h('p',{class:'hint'},'Estos mensajes son de prueba. Los fondos que añadas en Dibujar se guardan en este navegador.') : '',
       n>=MAX ? h('p',{class:'hint'},'Llegaste al máximo de 20 mensajes.') : '',
       h('div',{class:'playlist'},c.messages.map((m,i)=>card(m,i,n))));
   }
@@ -88,9 +88,15 @@
     const power=state.status.batPct;
     $('#session').textContent = state.trial ? 'Sin clip' : 'Domi-Clip' + (power==null?'':' · '+power+'%');
   }
-  D.on('workspace',()=>{go('msgs');session();$('#tab-msgs').focus({preventScroll:true});});
+  D.on('workspace',()=>{
+    const tab=state.trial?'draw':'msgs';
+    go(tab);
+    session();
+    $('#tab-'+tab).focus({preventScroll:true});
+  });
   D.on('status',session);
   D.on('state',renderList);
+  D.on('gallery',renderList);
   D.on('status',D.postcards.refresh);
   setInterval(()=>{ if (state.trial) D.postcards.refresh(); },30000);
   renderList();

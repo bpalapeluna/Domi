@@ -67,13 +67,42 @@
     }
     if(!best) throw Error('No se distingue movimiento en el GIF. Prueba con otro encuadre o archivo.');
     const buffer=pack(best.frames,best.width,best.width*9/16);
-    const images=await Promise.all(best.frames.map(async({url,delay})=>{
+    return {buffer,frames:await decode(best.frames)};
+  }
+
+  async function decode(frames) {
+    return Promise.all(frames.map(async({url,delay})=>{
       const img=new Image();
       img.src=url;
       await img.decode();
       return {img,delay};
     }));
-    return {buffer,frames:images};
+  }
+
+  /** Rehydrate a saved DGA1 sequence without recompressing JPEG frames. */
+  function unpack(buffer) {
+    const invalid=()=>Error('El GIF guardado está incompleto.');
+    const data=new DataView(buffer);
+    const word=i=>data.getUint16(i,true);
+    if(buffer.byteLength<12 || buffer.byteLength>capacity || data.getUint32(0)!==0x44474131 ||
+       word(4)!==buffer.byteLength || word(6)<2 || word(6)>96 || word(8)<80 || word(8)>240 ||
+       word(8)*9!==word(10)*16) throw invalid();
+    const frames=[];
+    let offset=12;
+    for(let i=0;i<word(6);i++) {
+      if(offset+6>buffer.byteLength) throw invalid();
+      const delay=data.getUint32(offset,true),size=word(offset+4);
+      offset+=6;
+      if(delay<20 || delay>393210000 || size<4 || offset+size>buffer.byteLength ||
+         data.getUint16(offset)!==0xffd8 || data.getUint16(offset+size-2)!==0xffd9) throw invalid();
+      const bytes=new Uint8Array(buffer,offset,size);
+      let binary='';
+      for(let k=0;k<size;k+=8192) binary+=String.fromCharCode(...bytes.subarray(k,k+8192));
+      frames.push({url:'data:image/jpeg;base64,'+btoa(binary),delay});
+      offset+=size;
+    }
+    if(offset!==buffer.byteLength) throw invalid();
+    return decode(frames);
   }
 
   function fit(frames) {
@@ -113,5 +142,5 @@
     return canvas;
   }
 
-  D.animation={pack,sample,encode,play,picture,duration};
+  D.animation={pack,unpack,sample,encode,play,picture,duration};
 })();

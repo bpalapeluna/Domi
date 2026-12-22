@@ -114,7 +114,7 @@
       section('Fondo', chips('bg', 'Fondo', BGS, 'grid'),
         d.bg === 'image' ? field('Imagen', images.length
           ? h('select', { 'aria-label': 'Imagen de fondo', value: d.image, onchange: (e) => set('image', e.target.value) },
-            h('option', { value: '' }, '— elige una —'), images.map((n) => h('option', { value: n }, D.postcards.lookup(n)?.name || n)))
+            h('option', { value: '' }, '— elige una —'), images.map((n) => h('option', { value: n }, D.imageLabel(n)+(D.clipOnly(n)?' · solo en el clip':''))))
           : h('p', { class: 'hint' }, 'Aún no tienes imágenes. Crea una en la pestaña Dibujar.')) : null,
         ['solid', 'gradient_h', 'gradient_v', 'hearts', 'confetti', 'stars', 'snow', 'bubbles', 'matrix', 'xmas'].includes(d.bg) ? color('bgColor', 'Color de fondo') : null,
         bgGrad ? color('bgColor2', 'Segundo color de fondo') : null),

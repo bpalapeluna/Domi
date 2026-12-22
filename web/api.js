@@ -36,11 +36,11 @@ const D = { state: { config: null, status: {}, fonts: [], online: false, trial: 
   };
 
   /** Confirm dialog -> Promise<boolean>. */
-  D.ask = (msg, okLabel = 'Aceptar', danger = false) => new Promise((res) => {
+  D.ask = (msg, okLabel = 'Aceptar', danger = false, cancelLabel = 'Cancelar') => new Promise((res) => {
     const m = D.h('dialog', { class:'confirm', 'aria-labelledby':'question' },
       D.h('p', {id:'question'}, msg),
       D.h('div', {class:'row'},
-        D.h('button',{class:'btn ghost',onclick:()=>m.close()},'Cancelar'),
+        D.h('button',{class:'btn ghost',onclick:()=>m.close()},cancelLabel),
         D.h('button',{class:'btn'+(danger?' danger':''),onclick:()=>m.close('yes')},okLabel)));
     m.onclose = () => { m.remove(); res(m.returnValue==='yes'); };
     document.body.append(m);
@@ -56,6 +56,8 @@ const D = { state: { config: null, status: {}, fonts: [], online: false, trial: 
 
   let clip, refreshing = false;
   D.photos = new Map();
+  D.imageLabel = id => D.photos.get(id)?.label || D.postcards.lookup(id)?.name || id.replace(/--[0-9a-f]{10}$/, '');
+  D.clipOnly = id => !D.postcards.lookup(id) && !D.photos.has(id);
   D.images = () => [...new Set([...(state.status.images || []), ...D.photos.keys()])];
 
   /** Keep focus and navigation inside the active workspace. */
@@ -124,10 +126,20 @@ const D = { state: { config: null, status: {}, fonts: [], online: false, trial: 
       const buffer = D.photos.get(name)?.buffer ?? await D.postcards.encode(name);
       label.hidden = false;
       await session.upload(name, buffer, percent => {
-        label.textContent = 'Enviando ' + (D.postcards.lookup(name)?.name || name) + ' · ' + percent + '%';
+        label.textContent = 'Enviando ' + D.imageLabel(name) + ' · ' + percent + '%';
       });
       state.status.images.push(name);
     }
+  }
+
+  /** Removing unused flash slots never deletes the browser copies. */
+  function confirmRemoval(unused) {
+    const names=unused.map(D.imageLabel).join(', ');
+    const missing=unused.filter(id=>D.clipOnly(id) || D.photos.get(id)?.temporary);
+    let hint='Seguirán en tu galería de este navegador.';
+    if(unused.some(id=>D.postcards.lookup(id))) hint='Podrás volver a elegirlos en Ideas o en tu galería.';
+    if(missing.length) hint='Hay fondos sin copia en este navegador ('+missing.map(D.imageLabel).join(', ')+'). Conserva los originales para volver a usarlos.';
+    return D.ask('Al guardar se quitarán del clip estos fondos ('+names+'). '+hint+' ¿Continuar?', 'Guardar', true);
   }
 
   D.saveConfig = async (cfg = state.config) => {
@@ -144,7 +156,7 @@ const D = { state: { config: null, status: {}, fonts: [], online: false, trial: 
       if (new Set([...state.status.images, ...names]).size > 15)
         throw Error('No hay espacio para otra foto. Guarda primero la lista con un fondo menos.');
       const unused = state.status.images.filter(n => !names.includes(n));
-      if (unused.length && !await D.ask('Al guardar se borrarán del clip los fondos sin uso (' + unused.map(n=>D.postcards.lookup(n)?.name || n).join(', ') + '). ¿Continuar?', 'Guardar', true)) return false;
+      if (unused.length && !await confirmRemoval(unused)) return false;
       if (session !== clip) return false;
       document.body.classList.add('sending');
       await transfer(session, names);
@@ -196,6 +208,7 @@ const D = { state: { config: null, status: {}, fonts: [], online: false, trial: 
         throw Error('El clip envió una configuración inválida.');
       const tz = -new Date().getTimezoneOffset();
       await session.command('time', { epoch: Math.floor(Date.now() / 1000), tz });
+      await D.gallery?.ready;
       if (session !== clip) throw Error('El clip se desconectó.');
       Object.assign(state, {config:D.landscapeConfig({...result.config,tz}),status:result.status,fonts:result.fonts});
       state.online = true;

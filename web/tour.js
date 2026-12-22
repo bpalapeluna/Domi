@@ -7,7 +7,7 @@
     ['msgs','Crea tu mensaje',
       'Toca <b>Editar</b> o <b>Nuevo mensaje</b>. Prueba una frase, un color y un movimiento. <b>Guardar</b> lo envía al clip. Con <b>Mostrar ahora</b> lo ves al instante.'],
     ['draw','Dibujos, fotos y GIFs',
-      'También puedes subir <b>GIFs animados</b>. Toca <b>Subir foto o GIF</b>, luego <b>Añadir a la galería</b> y <b>Usar como fondo</b>. Al guardar, el GIF se repite en tu clip.'],
+      'También puedes subir <b>GIFs animados</b>. Toca <b>Subir foto o GIF</b> y <b>Añadir a la galería</b> para guardarlo en este navegador. Elige <b>Usar como fondo</b> y guarda el mensaje para verlo en tu clip.'],
     ['ideas','Ideas para empezar',
       'Elige una postal y cambia el texto a tu gusto. Puedes probar varias antes de decidirte. Toca <b>Guardar</b> para sumarla a tus mensajes.'],
     ['set','Ajustes del clip',

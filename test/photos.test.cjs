@@ -13,7 +13,7 @@ function editor(createImageBitmap) {
     drawImage(img) { drawn.push(img); }
   };
   const D = {
-    PALETTE: [], images: () => [], on() {}, toast: message => errors.push(message),
+    PALETTE: [], state:{}, backgrounds:{render(){}}, on() {}, toast: message => errors.push(message),
     h(tag, attrs, label) {
       if (attrs.type === 'file') input = attrs;
       if (tag === 'button' && String(label).includes('Listo')) finish = attrs.onclick;
