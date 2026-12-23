@@ -129,3 +129,9 @@
 - Challenge: reloading lost every custom background and switching workspaces isolated saved art → commit prepared bytes to IndexedDB, reconstruct the animation from its timed JPEG frames, and keep only the example playlist and unsaved canvas separate. Report temporary storage when a write fails. Local deletion requires confirmation.
 - Challenge: matching filenames on two phones could silently select the wrong photo → separate the label from a stable random-suffixed slot ID and warn about clip-only images before cleanup. A different browser gets the playlist and slot names without custom pixels.
 - All 75 tests passed. Verified ten local items, two transmitted, one changed, restored GIF motion, reuse, removal, blocked storage, and layouts at 320, 390 and 1440 px in Chrome and WebKit with simulated GATT. Web change only. No firmware or physical device writes.
+
+## 2026-12-22 — Cleaner GIFs on the clip, 2.3.1
+- The owner saw a halo around cut-out characters and green dots on black. Reproduced both on the host by rendering the editor's output with the firmware's TJpgDec into RGB565: 24% of background pixels were green.
+- Challenge: the browser preview looked fine because the dots come from the decoder's Bayer dither (`JD_BAYER`), not from the file → repaint after decoding. Challenge: 823 of about 2,950 bytes per frame were repeated JPEG headers → store them once (DGA2) and spend the space on resolution and a lossless background mask. See `docs/decisions.md`.
+- Result with the same decoder: 0 green pixels of 194,400 in 24 frames. The cut-out test loop rose from 192×108 to 240×135 within the same slot. A gradient showed no banding. A busy full-frame video stays at 128×72, limited by the 64 KiB slot. No physical clip test.
+- Lesson: check GIF quality with the device decoder and RGB565, never only in the browser.

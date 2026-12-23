@@ -4,6 +4,7 @@
 #include <cstring>
 #include <string>
 #include <cstdint>
+#include <vector>
 
 using String = std::string;
 using esp_err_t = int;
@@ -38,16 +39,44 @@ inline int esp_partition_mmap(const int*,size_t start,size_t size,int,const void
   return 0;
 }
 inline void esp_partition_munmap(unsigned handle) { assert(handle && mappings); --mappings; }
-namespace lgfx { struct swap565_t {}; }
+namespace lgfx {
+struct swap565_t {};
+struct DataWrapper {
+  virtual ~DataWrapper() = default;
+  virtual int read(uint8_t* buf,uint32_t len) = 0;
+  virtual void skip(int32_t offset) = 0;
+  virtual bool seek(uint32_t offset) = 0;
+  virtual void close() = 0;
+  virtual int32_t tell() = 0;
+};
+}
 struct LGFX_Sprite {
   int index=-1;
   int width() { return 240; }
   int height() { return 135; }
   void pushImage(int,int,int,int,const lgfx::swap565_t*) { index=42; }
   template<typename... T> void pushImageRotateZoom(T...) { assert(false); }
-  bool drawJpg(const uint8_t* data,unsigned size,int,int,int,int,int,int,float sx,float sy) {
+  std::vector<uint8_t> stream;
+  uint16_t canvas[240*135];
+  void* getBuffer() { return canvas; }
+  /** Read the whole JPEG in odd sizes, then leave a canvas with dithered and ordinary pixels. */
+  bool drawJpg(lgfx::DataWrapper* data,int,int,int,int,int,int,float sx,float sy) {
     assert(sx==1.5f && sy==sx);
-    index=data[size-3];
+    stream.clear();
+    uint8_t chunk[13];
+    for(unsigned n=1;;n=n%13+2) {
+      const int got=data->read(chunk,n>13?13:n);
+      if(!got) break;
+      stream.insert(stream.end(),chunk,chunk+got);
+      assert(data->tell()==int(stream.size()));
+    }
+    assert(data->seek(1) && data->read(chunk,3)==3 && chunk[0]==stream[1]);
+    data->skip(2);
+    assert(data->read(chunk,1)==1 && chunk[0]==stream[6]);
+    assert(data->seek(~0u) && data->tell()==int(stream.size()) && !data->read(chunk,13));
+    index=stream[stream.size()-3];
+    const uint16_t pattern[]={0x2000,0x4000,0x1234,0x2100};
+    for(int i=0;i<240*135;++i) canvas[i]=pattern[i%4];
     return true;
   }
 };

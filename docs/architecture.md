@@ -72,7 +72,7 @@ flowchart LR
 
 - `web/meadow.js` draws the landscape at viewport size. `web/gift.js` draws the title and opens the letter and Bluetooth instructions. CSS animates two rows of `web/rocco-sheet.png`, a byte-for-byte copy of the original atlas. The web animation is independent of the installed edition and the pet save. The reduced-motion preference disables motion.
 - `web/main.js`, `editor.js`, `draw.js` and `settings.js` share the active workspace managed by `api.js`. `preview.js` approximates text and motion locally. Only the connected editor requests the real display preview. The canvas is a draft. Adding a background writes to this browser. Saving a connected playlist uploads only missing referenced assets, once per ID.
-- `web/gif.js` reads [GIF89a](https://giflib.sourceforge.net/gifstandard/GIF89a.html) frame rectangles and timing, decodes each patch locally and composites transparency and disposal. `web/animation.js` fits the adjusted frames to one slot. The gallery, editor and playlist loop the fitted frames, including those decoded from saved DGA1 bytes after reload. The guided editor highlights the upload in its second step. Previously flattened images require the original GIF again.
+- `web/gif.js` reads [GIF89a](https://giflib.sourceforge.net/gifstandard/GIF89a.html) frame rectangles and timing, decodes each patch locally and composites transparency and disposal. `web/animation.js` fits the adjusted frames to one slot. The gallery, editor and playlist loop the fitted frames, including those decoded from saved DGA1 or DGA2 bytes after reload. The guided editor highlights the upload in its second step. Previously flattened images require the original GIF again.
 - `web/postcards.js` supplies 16 editable Ideas. `postcard-art.js` and `postcard-scenes.js` draw 15 backgrounds and a thumbnail for the native rotating tree. Captions use the clip's text renderer, including live tokens. The editor checks fixed pixel text against the 240 × 135 display with the longest Spanish day name.
 - Built-in image names use `domi-p1-<scene>`. The gallery can reconstruct thumbnails from these identifiers after a reconnect. A connected save encodes each missing drawing once with the same RGB565 encoder as photos. Each distinct saved drawing uses one of 15 shared slots. Browsing and canceling new drawings use none. The tree uses `bg: "xmas"` and requires no image slot.
 - `web/trial.js` keeps example messages and settings in this page's memory. It opens on the drawing tab with the same saved backgrounds as the connected editor. Closing the workspace keeps saved examples until reload. Switching between trial and device clears the drawing surface. Trial mode has no Bluetooth operations, update polling, device status, power actions or backup import. A connection always reads the clip's configuration. The user can explicitly export a JSON backup, which excludes pixels.
@@ -173,7 +173,19 @@ Libraries: LovyanGFX 1.3.1 (1.2.7 fails on core 3.x), ArduinoJson 7.2.0 and NimB
 
 Font IDs `ipa_sans`, `ipa_serif` and `efont` retain their original Latin-1 glyphs, including Spanish accents, ñ, ü, ¡ and ¿. The editor warns about characters outside this range. Other fonts are ASCII-only (transliterated).
 
-Each background occupies one 64 KiB slot in the `images` flash partition. A 32-byte header holds the magic, width, height and name[24]. Static `DOMI` slots contain big-endian RGB565 pixels. Animated `DGA1` slots contain a timed JPEG sequence. Both use [flash mapping](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/storage/partition.html). Upload writes the magic last so a partial transfer stays free.
+Each background occupies one 64 KiB slot in the `images` flash partition. A 32-byte header holds the magic, width, height and name[24]. Static `DOMI` slots contain big-endian RGB565 pixels. Animated slots carry the `DGA1` slot magic and contain a timed JPEG sequence, whose payload is `DGA2` or the older `DGA1`. Both use [flash mapping](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/storage/partition.html). Upload writes the magic last so a partial transfer stays free.
+
+The DGA2 payload (firmware 2.3.1, `status.gif == 2`) is little-endian:
+
+| Part | Fields |
+|---|---|
+| Header, 16 bytes | `DGA2`, uint16 total bytes, frame count, encoded width, encoded height, RGB565 fill colour, prefix length |
+| Prefix | JPEG bytes common to all frames (headers and tables) |
+| Each frame | uint32 delay in ms, uint16 tail length, uint16 mask length, JPEG tail, mask |
+
+The mask holds alternating keep and fill run lengths over the 32,400 canvas pixels in raster order, starting with keep. Bytes of 255 continue a run and a smaller byte ends it. An empty mask keeps everything. After decoding, `animation::finish` repaints fill runs with the exact colour and turns RGB565 `0x0020` and `0x0040` elsewhere into black, because the LovyanGFX JPEG decoder dithers black into green. This cleanup also applies to DGA1.
+
+`web/mask.js` finds one flat background colour covering at least 8% of the loop, flags pixels within 12 levels of it and extends the character's colours under the mask so JPEG has no edge to ring on. Only one colour is masked: a letterboxed GIF on white masks the black bars.
 
 The DGA1 payload starts with the four ASCII magic bytes and four little-endian uint16 fields for total payload bytes, frame count, encoded width and encoded height. Each frame has a uint32 delay in milliseconds, uint16 byte count and one baseline JPEG. Firmware checks the length, timing, dimensions and marker boundaries before committing and when mapping the slot. Message elapsed time modulo the loop duration selects one frame. LovyanGFX draws it scaled to 240 × 135 on the existing sprite before text composition.
 
@@ -260,7 +272,7 @@ UUIDs use `fc6d000N-1480-47bc-a9ad-be69c301bc62` with N=1 service, 2 write (with
 | time | epoch seconds and tz offset minutes | ok |
 | action | cmd = next, prev, goto (with i), sleep or reboot | ok, navigation enters Messages |
 | image | name, w, h | ok, then stream exactly 2 × w × h bytes of big-endian RGB565 |
-| animation | name, bytes | requires `status.gif == 1` (2.3.0 or later), then stream exactly `bytes` of DGA1 |
+| animation | name, bytes | `status.gif` 1 (2.3.0) accepts DGA1, 2 (2.3.1 or later) accepts DGA1 and DGA2. Then stream exactly `bytes` |
 | otaBegin | full signed manifest | ok after metadata verification and inactive slot preparation, optional fast=1 for burst support |
 | otaAbort | — | ok, discard transfer state and keep the current boot selection |
 | otaEnd | — | ok, reboot=true after all bytes and image checks pass |
@@ -269,7 +281,7 @@ Status and config responses always report w=240 and h=135. Firmware loads and sa
 
 Images use names matching `[a-z0-9_-]{1,24}`, dimensions 1–240 and at most 32,400 pixels. For static images the four-byte canvas dimension header stays in the browser. For animation the complete DGA1 payload is sent. Both retain the ordinary image name in the playlist.
 
-`status`: `{"version","ota":1,"gif":1,"batV","batPct","usb","fsFree","fsTotal","images":[names],"w","h","uptime","clients"}`.
+`status`: `{"version","ota":1,"gif":2,"batV","batPct","usb","fsFree","fsTotal","images":[names],"w","h","uptime","clients"}`.
 `fonts`: `[{"id","label","latin1"}]` — `latin1:false` fonts are ASCII only; firmware
 transliterates accents (á→a, ñ→n, ¿¡ dropped) for those.
 

@@ -57,7 +57,7 @@
       throw Error('Fondo local inválido.');
     }
     const header=new DataView(buffer);
-    if(header.getUint32(0)===0x44474131) {
+    if(D.animation.level(buffer)) {
       const frames=await D.animation.unpack(buffer);
       return {label,slug:key,buffer,frames};
     }

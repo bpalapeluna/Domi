@@ -20,7 +20,7 @@ void addImageList(JsonDocument& doc) {
 static void fillStatus(JsonObject st) {
   st["version"] = release::VERSION;
   st["ota"] = 1;
-  st["gif"] = 1;
+  st["gif"] = 2;
   st["batV"] = serialized(String(powerBatteryVolts(), 2));
   st["batPct"] = powerBatteryPct();
   st["usb"] = powerUsb();

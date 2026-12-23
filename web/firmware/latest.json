@@ -1,8 +1,8 @@
 {
   "target": "domi-t-display-v1",
-  "version": "2.3.0",
-  "size": 1080288,
-  "sha256": "efd2d56a53299d25fdae410fa4dd9ac9829709e2f41970fdb41134685647aeb9",
-  "notes": "Ya puedes usar GIFs animados como fondo de tus mensajes. Sube el GIF original desde Dibujar y guárdalo para que se repita en el clip, incluso sin el celular.",
-  "signature": "9fd1ef3c7da9f44d7ddebe1de4e8b97437f17692afe77bbaf3a9b3d3a951ff7ee07dbf29242c5e485668ca949a716b42cb145b0a30e2495fa1fc006faaccea6a"
+  "version": "2.3.1",
+  "size": 1081152,
+  "sha256": "80063d09233ba29790b006ea175d6b1682850defaf222de45ba9bf7a7f678f81",
+  "notes": "Los GIFs se ven más nítidos: fondos negros de verdad, sin puntitos verdes ni halo alrededor del personaje. Vuelve a subir el GIF original para notar toda la mejora.",
+  "signature": "3a75dbc3795a095726a9330b31a0729ce8a225f9ae7d8f1075ee09b2e2021174d819e7cc4c545dde0c24c52e6757ae7c80437b25d4085abe6be84033ef54bc8f"
 }

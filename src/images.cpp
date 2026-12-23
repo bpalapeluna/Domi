@@ -11,6 +11,8 @@ struct SlotHeader {
 };
 static_assert(sizeof(SlotHeader) == IMG_HEADER_SIZE, "slot header must be 32 bytes");
 
+static_assert(landscape::WIDTH * landscape::HEIGHT == animation::CANVAS);
+
 static const esp_partition_t* g_part = nullptr;
 static esp_partition_mmap_handle_t g_map = 0;
 static const uint8_t* g_pixels = nullptr;
@@ -113,12 +115,44 @@ void imageCacheLoad(const String& name) {
   Serial.printf("[img] mapped %s %ux%u slot %d\n", name.c_str(), h.w, h.h, slot);
 }
 
+namespace {
+/** Streams a frame's shared JPEG prefix and then its own tail, without joining them in RAM. */
+struct FrameStream : lgfx::DataWrapper {
+  animation::Frame frame;
+  uint32_t position = 0;
+  explicit FrameStream(const animation::Frame& f) : frame(f) {}
+  int read(uint8_t* buf, uint32_t len) override {
+    len = std::min<uint32_t>(len, frame.length()-position);
+    const uint32_t head = position < frame.prefixSize ? std::min<uint32_t>(len, frame.prefixSize-position) : 0;
+    if (head) memcpy(buf, frame.prefix+position, head);
+    if (len > head) memcpy(buf+head, frame.data+(position+head-frame.prefixSize), len-head);
+    position += len;
+    return len;
+  }
+  bool seek(uint32_t offset) override { position = std::min<uint32_t>(offset, frame.length()); return true; }
+  void skip(int32_t offset) override { seek(position+offset); }
+  void close() override {}
+  int32_t tell() override { return position; }
+};
+} // namespace
+
+/** Decode the frame due now, then restore its flat background and true black. */
+static bool drawFrame(LGFX_Sprite& g, uint32_t elapsed) {
+  const auto frame = g_movie.at(elapsed);
+  if (!frame.data) return false;
+  FrameStream stream(frame);
+  const float scale = float(g.width()) / g_movie.width;
+  if (!g.drawJpg(&stream, 0, 0, g.width(), g.height(), 0, 0, scale, scale)) return false;
+  auto* canvas = static_cast<uint16_t*>(g.getBuffer());
+  if (canvas && g.width() == landscape::WIDTH && g.height() == landscape::HEIGHT)
+    animation::finish(canvas, g_movie.fill, frame.mask, frame.maskSize);
+  return true;
+}
+
 void imageDraw(LGFX_Sprite& g, uint32_t elapsed) {
   if (!g_img.w) return;
   if (g_movie.duration) {
-    const auto frame = g_movie.at(elapsed);
-    const float scale = float(g.width()) / g_movie.width;
-    if (!frame.data || !g.drawJpg(frame.data, frame.size, 0, 0, g.width(), g.height(), 0, 0, scale, scale)) {
+    if (!drawFrame(g, elapsed)) {
       Serial.println("[img] animation decode failed");
       imageCacheInvalidate();
     }

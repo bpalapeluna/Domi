@@ -45,7 +45,7 @@ function database() {
 
 async function start(indexedDB) {
   const node={classList:{add(){},remove(){}}};
-  const source=['api','animation','gallery'].map(n=>readFileSync('web/'+n+'.js','utf8')).join('\n');
+  const source=['api','mask','animation','gallery'].map(n=>readFileSync('web/'+n+'.js','utf8')).join('\n');
   const commands=[],sent=[];
   const ClipBLE={neededImages,connect:async()=>({
     upload:async(id,buffer)=>sent.push({id,buffer}),
@@ -56,7 +56,7 @@ async function start(indexedDB) {
     },
   })};
   const D=runInNewContext(source+'\nD',{indexedDB,ClipBLE,crypto:webcrypto,DOMException,
-    ArrayBuffer,DataView,Uint8Array,setTimeout,clearTimeout,btoa,Image:class {decode(){return Promise.resolve();}},
+    ArrayBuffer,DataView,Uint8Array,Uint32Array,setTimeout,clearTimeout,btoa,Image:class {decode(){return Promise.resolve();}},
     document:{body:node,querySelector:()=>node}});
   D.postcards={lookup:()=>null};
   D.toast=D.workspace=()=>{};

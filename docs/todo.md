@@ -1,5 +1,7 @@
 # TODO
 
+[] high: Await owner review of cleaner GIFs on the physical clip. Publish `web/` with signed 2.3.1, update over Bluetooth, upload the original cut-out GIF again and check true black, no halo and smooth playback. Rendered locally with the real decoder: 0 green pixels of 194,400, previously 46,656. [src/animation.h, src/images.cpp, web/mask.js, web/animation.js, web/firmware/, test/gif.test.cjs]
+
 [WIP] high: Await owner review of the local gallery. Confirm ten backgrounds remain after reopening the same phone browser and only the two referenced by saved messages occupy the clip. Chrome and WebKit passed the simulated GATT workflow, including an animated GIF, replacement, reuse, local deletion and blocked storage. All 75 tests passed. [web/gallery.js, web/backgrounds.js, web/draw.js, web/animation.js, web/api.js, web/trial.js, test/gallery.test.cjs]
 
 [] high: Await owner review of GIF playback and the editor tour. Signed 2.3.0 for installation by Bluetooth only. Verify a freshly uploaded GIF, text overlay, playback after disconnect and persistence on the physical clip. Local checks include 70 tests, Chrome and WebKit motion, firmware JPEG decoding and simulated BLE and update recovery. [web/gif.js, web/animation.js, web/draw.js, web/tour.js, src/animation.h, src/images.cpp, web/firmware/, test/gif.test.cjs]

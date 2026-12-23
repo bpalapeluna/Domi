@@ -161,7 +161,7 @@
     const slide = (lab, k) => h('label', { class: 'field' }, h('span', { class: 'lbl' }, lab),
       h('input', { type: 'range', min: -100, max: 100, value: ph[k], oninput: (e) => { ph[k] = +e.target.value; drawPhoto(); } }));
     photoBox.replaceChildren(h('div', { class: 'sec' }, h('h3', {}, ph.frames?'GIF animado':'Ajustar foto'),
-      ph.frames ? h('p',{class:'hint'},state.online && state.status.gif!==1 ?
+      ph.frames ? h('p',{class:'hint'},state.online && !(state.status.gif>=2) ?
         'Para enviar el GIF, actualiza tu clip desde Ajustes.' :
         'Se reproduce en bucle. Si es grande, se adapta al espacio del clip.') : null,
       h('div', { class: 'chips seg' }, [[false, 'Ajustar'], [true, 'Recortar']].map(([v, l]) =>

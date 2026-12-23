@@ -1,7 +1,7 @@
 #pragma once
 // Custom background images stored in a raw flash partition ("images", subtype 0x40) and drawn straight
 // from memory-mapped flash (zero RAM). The partition is IMG_SLOTS slots of IMG_SLOT_SIZE bytes; each slot is
-// a 32-byte header {magic, w, h, name[24]} followed by RGB565 pixels or a DGA1 loop. Erased slot = free.
+// a 32-byte header {magic, w, h, name[24]} followed by RGB565 pixels or a DGA1 or DGA2 loop. Erased slot = free.
 #include <Arduino.h>
 #include <vector>
 #include "display.h"

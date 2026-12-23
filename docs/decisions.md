@@ -1,5 +1,11 @@
 # Decisions
 
+## 2026-12-22 — Exact GIF backgrounds beside JPEG frames (DGA2)
+- Context: on the clip, black backgrounds showed green dots and cut-out characters had a JPEG halo. The LovyanGFX decoder adds a Bayer offset of up to 5 to luma, which RGB565 turns into pure green on a quarter of black pixels.
+- Options: patch the pinned library, switch to a lossless palette codec, or keep JPEG and store the flat background separately. A palette codec would not hold photographic loops in 64 KiB, and patching the library alone leaves the halo.
+- Decision: keep the decoder and slot layout. Share the repeated JPEG headers, spend the recovered bytes on quality and add a full-resolution lossless mask painted after decoding. No new RAM buffer.
+- Consequence: new GIFs require firmware 2.3.1. Stored DGA1 loops still play and gain true black, but the halo is baked into them until the original GIF is uploaded again.
+
 ## 2026-12-22 — Persistent browser gallery
 - Domi wants to keep every background she adds and send only the ones used by saved messages. Use IndexedDB for binary data under the gift origin. The examples and the connected editor share explicit gallery additions. Keep example messages and settings isolated, and reset the unsaved canvas when switching modes.
 - Store the prepared bytes once so a background can return to the clip without the original file. Rebuild the GIF preview from the stored sequence. Give new backgrounds a stable unique identifier separate from the display name to avoid matching unrelated images on another phone.

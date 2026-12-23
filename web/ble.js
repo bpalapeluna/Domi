@@ -153,7 +153,7 @@ const ClipBLE = (() => {
         }),
         upload: (name, buffer, progress) => enqueue(async () => {
           const header = new DataView(buffer);
-          if (header.getUint32(0) === 0x44474131) { // DGA1
+          if (header.getUint32(0) >>> 8 === 0x444741) { // DGA1 or DGA2
             await send('animation', {name, bytes:buffer.byteLength});
             return exchange(write, read, size, new Uint8Array(buffer), true, progress);
           }
