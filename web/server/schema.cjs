@@ -92,9 +92,23 @@ function validateDeletion({activity,names,ids},items){
   check(['gif-deleted','background-deleted'].includes(activity.event) && count===1 && items[0]?.kind===kind);
 }
 
+/** A named upload describes one clip-format background and its gallery identity. */
+function validateUpload(upload,items){
+  fields(upload,['name','id','activity']);
+  const {name,id,activity}=upload;
+  check(typeof name==='string' && name.trim().length>0 && name.length<=24 && !/[\x00-\x1f]/.test(name));
+  check(typeof id==='string' && /^[a-z0-9_-]{1,12}--[a-f0-9]{10}$/.test(id));
+  event(activity);
+  check(items.length===1 && ['photo','gif'].includes(activity.event) && items[0]?.kind===activity.event);
+}
+
 function selection(value){
-  fields(value,['items','deletion']);
+  fields(value,['items','deletion','upload']);
   check(Array.isArray(value.items) && integer(value.items.length,1,20));
+  if('upload' in value){
+    check(!('deletion' in value));
+    validateUpload(value.upload,value.items);
+  }
   if('deletion' in value){
     fields(value.deletion,['activity','names','ids']);
     validateDeletion(value.deletion,value.items);

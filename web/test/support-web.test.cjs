@@ -200,3 +200,14 @@ test('a rejected completion invalidates the session without repeating the backup
   assert.equal(D.support.intent({isTrusted:true},'background'),undefined);
   assert.deepEqual(requests.map(([route])=>route),['permission','event','send','deleted']);
 });
+
+test('upload uses the saved gallery label and ID, without unrelated source metadata',()=>{
+  const D=harness();
+  const photo={...D.photos.get('secret'),label:'Estrellas',frames:[{}],filename:'personal.gif'};
+  const body=D.supportData.upload(photo,'stars--1234567890');
+  assert.equal(body.upload.name,'Estrellas');
+  assert.equal(body.upload.id,'stars--1234567890');
+  assert.equal(body.upload.activity.event,'gif');
+  assert.equal(body.items[0].kind,'gif');
+  assert.ok(!JSON.stringify(body).includes('personal.gif'));
+});

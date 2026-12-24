@@ -102,7 +102,7 @@
     for (let i = 0; i < d.length; i += 4) for (let c = 0; c < 3; c++) d[i + c] = f * (d[i + c] - 128) + 128 + br * 1.5;
     ctx.putImageData(im, 0, 0);
   }
-  let photoRequest = 0, addButton;
+  let photoRequest = 0, addButton, suggestedName='';
   function finishPhoto() {
     photoRequest++;
     resetUpload();
@@ -143,6 +143,10 @@
       push();
       ph?.stop?.();
       ph?.img.close?.();
+      if(file.name && (!nameIn.value || nameIn.value===suggestedName)){
+        suggestedName=file.name.slice(0,24);
+        nameIn.value=suggestedName;
+      }
       ph={img,frames,rot:0,cover:false,br:0,ct:0};
       if(frames) ph.stop=D.animation.play(cv,frames,frame=>{ph.img=frame;drawPhoto();});
       else drawPhoto();
@@ -197,9 +201,9 @@
       if(!current() || !photo) return;
       const id=await D.gallery.add(input,photo);
       if(!current()) return;
-      D.support?.metric(photo.frames?'gif':'photo');
-      await share?.(photo);
+      await share?.(D.photos.get(id),id);
       if(!current()) return;
+      suggestedName='';
       if(nameIn.value===input) nameIn.value='';
       const local=D.photos.get(id).temporary
         ? 'No se pudo guardar en este navegador. El fondo solo durará en esta pestaña.'
@@ -233,7 +237,7 @@
     const toolBtns = () => h('div', { class: 'chips', role: 'radiogroup', 'aria-label': 'Herramienta' }, TOOLS.map(([t, l]) =>
       h('button', { type: 'button', role: 'radio', class: 'chip' + (tool === t ? ' on' : ''), 'aria-checked': tool === t, onclick: () => { tool = t; tb.replaceWith((tb = toolBtns())); renderOpts(); } }, l)));
     let tb = toolBtns();
-    addButton=h('button',{class:'btn',onclick:upload},'Añadir a la galería');
+    addButton=h('button',{class:'btn',onclick:upload});
     const picker=h('label', {class:'btn sm'}, 'Subir foto o GIF',
       h('input',{type:'file',class:'file',accept:'image/*',onchange:e=>{loadPhoto(e.target.files[0]);e.target.value='';}}));
     const tools=h('div',{class:'stack paint'},tb,optBox,
@@ -255,14 +259,13 @@
       h('div',{class:'add-image'},
         h('label',{class:'field'},h('span',{class:'lbl'},'Nombre de la imagen'),nameIn),
         addButton),
-      h('p',{class:'hint'},'El clip solo recibe los fondos que uses al guardar tus mensajes.'),
       gal);
     initCanvas(); bindCanvas(); renderOpts(); renderGallery();
     let owner=state.trial;
     D.on('workspace',()=>{
       if(owner===state.trial) return;
       owner=state.trial;
-      nameIn.value='';
+      nameIn.value=suggestedName='';
       bgc='#000000';
       txt='Hola';
       initCanvas();

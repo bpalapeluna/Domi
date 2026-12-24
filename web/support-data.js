@@ -72,5 +72,10 @@
     }
     return {items,deletion:{activity:metrics(input),names,ids:keys}};
   }
-  D.supportData={metrics,background,screen,deletion};
+  /** Only the editable label, gallery key and fitted copy leave this browser. */
+  function upload(photo,id){
+    const item=background(photo);
+    return {items:[item],upload:{name:photo.label,id,activity:metrics(item.kind)}};
+  }
+  D.supportData={metrics,background,screen,deletion,upload};
 })();

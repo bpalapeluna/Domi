@@ -220,3 +220,14 @@
 ## 2026-12-24 — Support error-path review
 - Removed obsolete warning state and refreshed main.js and support.js asset hashes. Denials during either backup or completion could leave the session valid. Invalidate pending work consistently without replaying content. The current deletion prompt lacks the previous retention disclosure.
 - All 108 tests passed. Local Chromium with a simulated 403 preserved the gallery original. Verified cancellation for a gallery item and trial message. No device writes or deployment.
+
+## 2026-12-24 — Named gallery uploads
+- The upload path sent only fitted bytes and an unrelated metric. Use the saved editable gallery name and ID, explain sharing beside the button, and insert the named share and linked activity atomically. Open its exact preview from either panel list. Old records lack names and use their original fallback labels.
+- All 110 tests passed. Local Chromium and disposable PostgreSQL verified a renamed PNG and a four-frame GIF, one activity per upload, matching gallery names, preview IDs, size and timing. No production changes.
+
+## 2026-12-24 — Restore gallery button label
+- Missing idle text left the gallery button empty on mount and stuck on progress after decoding or saving. Set the idle label in resetUpload, retain the inline sharing description and refresh the draw.js cache hash.
+- All 111 tests passed. Local Chromium and disposable PostgreSQL verified the button before and after PNG and GIF saves and both owner previews. No production deployment.
+
+## 2026-12-24 — Gallery copy
+- Removed the technical clip transfer hint below the gallery button and refreshed the draw.js hash. The button label and transfer behavior remain unchanged. All 111 tests passed locally.

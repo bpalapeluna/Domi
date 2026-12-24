@@ -68,8 +68,8 @@
     return async (value,index)=>{
       if(version!==session || !session || document.hidden)return;
       try{
-        const item=kind==='screen'?data.screen(value,index):data.background(value);
-        await post('send',{items:[item]});
+        const body=kind==='screen'?{items:[data.screen(value,index)]}:data.upload(value,index);
+        await post('send',body);
         return version===session;
       }catch(error){failed(error,version);}
     };

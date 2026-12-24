@@ -7,14 +7,15 @@ const valid = {bytes: Buffer.from('valid').toString('base64')};
 /** Mount the real file input with a canvas spy and the site's restriction on blob: images. */
 function editor(createImageBitmap) {
   const drawn = [], errors = [];
-  let input, finish;
+  let input, finish, addButton;
   const ctx = {
     fillRect() {}, getImageData() {}, save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
     drawImage(img) { drawn.push(img); }
   };
   const D = {
     PALETTE: [], state:{}, backgrounds:{render(){}}, on() {}, toast: message => errors.push(message),
-    h(tag, attrs, label) {
+    h(tag, attrs, label, button) {
+      if (attrs.class === 'add-image') addButton = button;
       if (attrs.type === 'file') input = attrs;
       if (tag === 'button' && String(label).includes('Listo')) finish = attrs.onclick;
       return { replaceChildren() {}, addEventListener() {}, getContext: () => ctx };
@@ -38,7 +39,7 @@ function editor(createImageBitmap) {
   const URL = {createObjectURL: () => 'blob:blocked', revokeObjectURL() {}};
   runInNewContext(readFileSync('web/draw.js', 'utf8'), { D, URL, Image, FileReader, createImageBitmap });
   D.draw.mount({append() {}});
-  return { drawn, errors, finish: () => finish(), async select(file) {
+  return { drawn, errors, addButton, finish: () => finish(), async select(file) {
     const target = {files: [file], value: 'photo.png'};
     input.onchange({target});
     assert.equal(target.value, '');
@@ -81,4 +82,17 @@ test('a slow decode cannot replace a newer photo that needed the fallback', asyn
   assert.equal(closed, true);
   assert.equal(ui.drawn.length, 1);
   assert.deepEqual(ui.errors, []);
+});
+
+test('gallery button has a label on mount and after successful or failed decoding', async () => {
+  const ui = editor();
+  const checkButton = () => {
+    assert.equal(ui.addButton.textContent, 'Añadir a la galería');
+    assert.equal(ui.addButton.disabled, false);
+  };
+  checkButton();
+  await ui.select(valid);
+  checkButton();
+  await ui.select({unreadable:true});
+  checkButton();
 });

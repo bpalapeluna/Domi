@@ -22,6 +22,7 @@ form{margin:.95rem 0 .3rem}
 .event ol{font-size:.9rem;margin:.5rem 0}
 .share{width:100%;text-align:left;grid-template-columns:1fr auto;align-items:center}
 .share svg{grid-area:1/2/3;width:22px;color:var(--rose)}
+.share strong{overflow-wrap:anywhere}
 .share:hover strong{color:var(--rose)}
 small{font-size:.84rem;color:var(--mut)}
 #detail{width:min(92vw,570px)}

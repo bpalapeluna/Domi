@@ -237,3 +237,30 @@ databaseTest('one deletion links the exact private copy to its activity',async t
   assert.equal((await post('view',{id},guest)).status,401);
   assert.deepEqual((await post('view',{id},admin)).data,body);
 });
+
+databaseTest('named uploads link the correct owner preview without a second event',async t=>{
+  const {post}=await setup(t);
+  const guest=(await post('enable',choice)).cookie;
+  const tech=(await post('enable',{...choice,library:false})).cookie;
+  const admin=(await post('login',{password})).cookie;
+  const pixels=Buffer.alloc(64804);
+  pixels.set([240,0,135,0]);
+  const item={kind:'photo',data:pixels.toString('base64')};
+  const upload={name:'Día de playa',id:'dia-de-playa--1234567890',activity:{event:'photo',battery:78}};
+  const body={items:[item],upload};
+  assert.equal((await post('send',body,tech)).status,403);
+  for(const bad of [{name:''},{name:'x'.repeat(25)},{path:'secret'},{id:'../photo'},{activity:{event:'gif'}}])
+    assert.equal((await post('send',{items:[item],upload:{...upload,...bad}},guest)).status,400);
+  assert.equal((await post('send',body,guest)).status,200);
+  const feed=(await post('feed',{},admin)).data;
+  assert.equal(feed.events.length,1);
+  assert.equal(feed.shares.length,1);
+  assert.equal(feed.events[0].upload,feed.shares[0].id);
+  assert.equal(feed.events[0].name,upload.name);
+  assert.equal(feed.events[0].battery,78);
+  assert.equal(feed.shares[0].name,upload.name);
+  assert.ok(!JSON.stringify(feed).includes(item.data));
+  const id=feed.events[0].upload;
+  assert.equal((await post('view',{id},guest)).status,401);
+  assert.deepEqual((await post('view',{id},admin)).data,body);
+});

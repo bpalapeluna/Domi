@@ -67,8 +67,9 @@
     if(row.removed)parts.unshift(row.removed===1?'Quitó 1 fondo del clip':'Quitó '+row.removed+' fondos del clip');
     return h('article',{class:'event'},
       h('strong',{},names[row.action]||names[row.event]),h('small',{},by(row)),
-      row.snapshot?h('span',{},row.names.join(' · ')):null,
-      row.snapshot?h('button',{class:'btn ghost sm',onclick:()=>view({id:row.snapshot})},'Ver lo eliminado'):null,
+      row.upload || row.snapshot?h('span',{},row.name||row.names.join(' · ')):null,
+      row.upload || row.snapshot?h('button',{class:'btn ghost sm',onclick:()=>view({id:row.upload||row.snapshot})},
+        row.upload?'Ver lo añadido':'Ver lo eliminado'):null,
       parts.length?h('span',{},parts.join(' · ')):null,
       row.layout?.length?h('details',{},h('summary',{},'Configuración del clip y sus pantallas'),
         h('span',{},settings(row.device)),
@@ -77,12 +78,19 @@
   function shared(row){
     if(['backup','deletion'].includes(row.kind))return h('button',{class:'share',onclick:()=>view(row)},
       h('strong',{},(row.kind==='backup'?'Respaldo previo · ':'Copia de eliminación · ')+row.count),h('small',{},by(row)),D.icon('image'));
+    const kind=row.count===1?({photo:'Foto o dibujo',screen:'Pantalla guardada',gif:'GIF animado'})[row.kind]:'Ver '+row.count+' pantallas';
     return h('button',{class:'share',onclick:()=>view(row)},
-      h('strong',{},row.count===1?({photo:'Foto o dibujo',screen:'Pantalla guardada',gif:'GIF animado'})[row.kind]:'Ver '+row.count+' pantallas'),h('small',{},by(row)),D.icon('image'));
+      h('strong',{},row.name||kind),h('small',{},row.name?kind+' · '+by(row):by(row)),D.icon('image'));
   }
   async function photo(item){
     const bytes=Uint8Array.from(atob(item.data),c=>c.charCodeAt(0));
-    if(item.kind==='gif')return {frames:await D.animation.unpack(bytes.buffer)};
+    if(item.kind==='gif'){
+      const frames=await D.animation.unpack(bytes.buffer);
+      const header=new DataView(bytes.buffer);
+      const seconds=frames.reduce((sum,frame)=>sum+frame.delay,0)/1000;
+      return {frames,details:header.getUint16(8,true)+' × '+header.getUint16(10,true)+' px · '+
+        frames.length+' cuadros · '+seconds.toLocaleString('es-CL')+' s · '+bytes.length.toLocaleString('es-CL')+' bytes'};
+    }
     const canvas=D.mask.canvas(240,135),ctx=canvas.getContext('2d');
     const image=ctx.createImageData(240,135),source=new DataView(bytes.buffer);
     for(let i=0;i<32400;i++){
@@ -90,10 +98,10 @@
       image.data.set([...rgb,255],i*4);
     }
     ctx.putImageData(image,0,0);
-    return {thumb:canvas.toDataURL('image/png')};
+    return {thumb:canvas.toDataURL('image/png'),details:'240 × 135 px · '+bytes.length.toLocaleString('es-CL')+' bytes'};
   }
-  async function preview(item,index,id,deletion){
-    const title=deletion?.names[index],key=deletion?.ids[index];
+  async function preview(item,index,id,{deletion,upload}){
+    const title=upload?.name||deletion?.names[index],key=upload?.id||deletion?.ids[index];
     const heading=title?h('h3',{},title):null;
     const identifier=key?h('small',{},'ID del fondo · '+key):null;
     if(item.kind==='reference'){
@@ -110,6 +118,7 @@
     const draft=D.newMessage(screen?{...item,image}:{text:'',bg:'image',image});
     const label=screen?'Pantalla '+item.position+' · '+item.duration+' s':item.kind==='gif'?'GIF animado':'Foto o dibujo';
     art.append(h('article',{},heading,identifier,D.mini(draft,true),h('strong',{},label),
+      decoded?h('small',{},decoded.details):null,
       screen && item.text?h('p',{},item.text):null,
       screen && item.bg==='image' && !decoded && !item.card?h('p',{},'Fondo disponible solo en el clip'):null));
   }
@@ -126,7 +135,7 @@
       art.replaceChildren();
       for(const [i,item] of result.items.entries()){
         if(current!==row.id)return;
-        await preview(item,i,row.id,result.deletion);
+        await preview(item,i,row.id,result);
       }
     }catch{
       if(current===row.id)art.textContent='No se pudo abrir el envío. Puede que se haya borrado o caducado.';
@@ -151,7 +160,7 @@
     $('#fresh').textContent=(lastOpened?'Última visita · '+stamp(lastOpened)+'  ·  ':'')+'Actualizado a las '+new Date().toLocaleTimeString('es-CL');
     if(signature===key)return;
     signature=key;
-    if(current && !feed.shares.some(row=>row.id===current) && !feed.events.some(row=>row.snapshot===current))close();
+    if(current && !feed.shares.some(row=>row.id===current) && !feed.events.some(row=>row.snapshot===current || row.upload===current))close();
     $('#activity').replaceChildren(...feed.events.map(activity));
     $('#library').replaceChildren(...feed.shares.map(shared));
     if(!feed.events.length)$('#activity').textContent='Aún no hay actividad compartida.';

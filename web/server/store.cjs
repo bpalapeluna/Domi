@@ -108,6 +108,12 @@ async function openStore(databaseUrl,now){
         const [row]=await tx`INSERT INTO domi_support.shares(browser,at,count,kind,bytes,payload)
           VALUES(${id},${at},${body.items.length},${kind},${bytes},${json}::text::jsonb) RETURNING id`;
         if(body.deletion)return row.id;
+        if(body.upload){
+          const {activity,name}=body.upload;
+          const summary=JSON.stringify({...activity,name,upload:row.id});
+          await tx`INSERT INTO domi_support.events(browser,at,metrics)
+            VALUES(${id},${at},${summary}::text::jsonb)`;
+        }
       });
     },
     /** The browser may confirm a committed backup only once, after local success. */
@@ -136,7 +142,8 @@ async function openStore(databaseUrl,now){
         WHERE id<${before}::bigint ORDER BY id DESC LIMIT 100`;
       const [visit]=await sql`SELECT id,at::float8 FROM domi_support.events
         WHERE metrics->>'event'='visit' ORDER BY id DESC LIMIT 1`;
-      const shares=await sql`SELECT id,browser,at::float8,count,kind FROM domi_support.shares
+      const shares=await sql`SELECT id,browser,at::float8,count,kind,
+        payload->'upload'->>'name' AS name FROM domi_support.shares
         WHERE id<${older}::bigint ORDER BY id DESC LIMIT 40`;
       return {visit,events:rows.map(({metrics,...row})=>({...row,...metrics})),shares};
     },
