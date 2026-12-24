@@ -1,5 +1,8 @@
 # Decisions
 
+## 2026-12-24 — Single support mode for the owner’s browser
+- Keep startup in `web/support.js` and remove the separate first-visit wrapper. The editor always requests library access, including on recovery. Remove the local mode selector and use the server-verified cookie as the only source of session authorization. Keep server checks for older clients and limited grants. Launch the guide independently of the support network requests.
+
 ## 2026-12-23 — Drop the consent screen; self-monitoring, indefinite history
 - The owner confirmed they are both the visitor (Domi) and the panel owner (Palape): no other person uses the clip or is monitored. The separate first-visit consent dialog, the "share with Palape" wording on buttons and the decline option served no purpose for a single self-administered device.
 - Enable diagnostics and the gallery automatically on first visit, with no dialog. Drop the "Añadir y compartir con Palape" / "Guardar y compartir" button labels and the post-upload "se compartió" notices; buttons read the same as before support existed. Removed the unused `decline` action and the button-text intent guard it required.

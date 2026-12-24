@@ -90,18 +90,18 @@ flowchart LR
 
 ### Optional support API and PostgreSQL schema
 
-The web directory is an independent Node package. `web/server/server.cjs` serves `web/index.html` and maps `/soporte` to `web/soporte.html`. `web/server/static.cjs` restricts HTTP access to browser assets, approved public folders and these page routes. The Node service adds `data-support="1"` to the root HTML only when initialized. `web/support-consent.js` enables diagnostics and the gallery automatically on first visit, without prompting. A 401 on an active session cancels outstanding requests and triggers one automatic registration with the saved scope. An expired scope from the earlier client also recovers on startup. A 409 requires matching server permission before resuming. Only the failed diagnostic event is retried once. Media is never replayed. A 403 pauses the session and an explicit off state remains disabled. `web/support.js` checks the local `domi.support.v1` choice and uses a separate HttpOnly grant cookie. There is no withdrawal or deletion route; delete rows directly in PostgreSQL. With support disabled the editor has no marker and makes no support calls.
+The web directory is an independent Node package. `web/server/server.cjs` serves `web/index.html` and maps `/soporte` to `web/soporte.html`. `web/server/static.cjs` restricts HTTP access to browser assets, approved public folders and these page routes. The Node service adds `data-support="1"` to the root HTML only when initialized. `web/guide.js` launches the guide independently of `web/support.js`. Support has no local storage mode. The editor ignores legacy browser preferences. It requests diagnostics and gallery access and checks the HttpOnly cookie through `permission` before sending events or new saves. A 401 triggers one registration attempt. A 409 requires checking the existing cookie. A rejected request invalidates pending work for that session. After a 403 the next diagnostic event checks permission before sending. Failed permission checks and rejected retries defer further checks until an event arrives at least 30 seconds later. A diagnostics-only grant cannot authorize media. Only the rejected diagnostic event can be retried once. No saved content is replayed. There is no withdrawal or deletion route; delete rows directly in PostgreSQL. With support disabled the editor has no marker and makes no support calls.
 
 ```mermaid
 flowchart LR
-  First[First visit] --> Grant[Diagnostics and gallery granted automatically]
+  First[Editor startup] --> Grant[Verify gallery permission]
   Grant --> Events[Allowlisted events]
   Grant --> Save[Labeled saves]
   Events -->|POST event| Service[Same-origin Node service]
   Save -->|POST send| Service
   Service --> DB[(Private PostgreSQL schema)]
   Panel[Authenticated owner at /soporte] -->|Read feed and individual sends| Service
-  Service -->|401 on active session| Recover[Register once with saved scope]
+  Service -->|401 on active session| Recover[Request library once]
   Recover -->|Verify cookie and scope| Grant
   Admin[Direct SQL delete] -.-> DB
 ```
@@ -116,7 +116,7 @@ flowchart LR
 | `login`, `logout` | Owner | Check the environment password, issue or expire an eight-hour in-memory session. |
 | `feed`, `view` | Authenticated owner | Latest visit and pages of 100 events and 40 share summaries with optional `before` and `older` ID cursors. Fetch one unexpired shared payload by ID. |
 
-The private `domi_support` schema uses integer identity keys and server timestamps in epoch milliseconds. `grants(id, digest, consented, version, library, expires)` stores a SHA-256 digest of a random token. `events(id, browser, at, metrics)` holds validated JSONB metrics. `shares(id, browser, at, count, kind, bytes, payload)` stores the item summary and JSONB payload with base64 media. Both browser keys reference grants with cascading deletes. Indexes cover timestamps and browser references. Transactional limits cap grants and stored shares. History (events and shares) is kept indefinitely; only the 180-day browser grant itself expires. Startup and minute cleanup remove expired grants. No server copy syncs back into the editor or ESP32.
+The private `domi_support` schema uses integer identity keys and server timestamps in epoch milliseconds. `grants(id, digest, consented, version, library, expires)` stores a SHA-256 digest of a random token. `events(id, browser, at, metrics)` holds validated JSONB metrics. `shares(id, browser, at, count, kind, bytes, payload)` stores the item summary and JSONB payload with base64 media. Both browser keys reference grants with cascading deletes. Indexes cover timestamps and browser references. Transactional limits cap grants and serialized shares. PostgreSQL compares 64-bit sums against the remaining allowance under a table lock. Each browser and the entire gallery have the same 50 GB limit (50,000,000,000 bytes). History (events and shares) is kept indefinitely; only the 180-day browser grant itself expires. Startup and minute cleanup remove expired grants. No server copy syncs back into the editor or ESP32.
 
 ### First visit and printed cards
 

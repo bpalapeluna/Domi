@@ -4,6 +4,7 @@ const postgres=require('postgres').default;
 const {randomBytes,createHash}=require('node:crypto');
 const {event,selection}=require('./schema.cjs');
 const day=86400000;
+const galleryLimitBytes=50_000_000_000;
 const key=()=>randomBytes(32).toString('hex');
 const hash=token=>createHash('sha256').update(token).digest('hex');
 
@@ -96,9 +97,12 @@ async function openStore(databaseUrl,now){
       const bytes=Buffer.byteLength(json);
       return sql.begin(async tx=>{
         await tx`LOCK TABLE domi_support.shares IN SHARE ROW EXCLUSIVE MODE`;
-        const [usage]=await tx`SELECT coalesce(sum(bytes) FILTER(WHERE browser=${id}),0)::int AS personal,
-          coalesce(sum(bytes),0)::int AS total FROM domi_support.shares`;
-        if(usage.personal+bytes>64*1024*1024 || usage.total+bytes>512*1024*1024)
+        // Both quotas are identical. Compare 64-bit sums in PostgreSQL.
+        const remaining=galleryLimitBytes-bytes;
+        const [usage]=await tx`SELECT
+          coalesce(sum(bytes) FILTER(WHERE browser=${id}),0) <= ${remaining}::bigint AS personal,
+          coalesce(sum(bytes),0) <= ${remaining}::bigint AS total FROM domi_support.shares`;
+        if(!usage.personal || !usage.total)
           throw Object.assign(Error('La galería compartida está llena.'),{status:413});
         await tx`INSERT INTO domi_support.shares(browser,at,count,kind,bytes,payload)
           VALUES(${id},${now()},${body.items.length},${body.items[0].kind},${bytes},${json}::text::jsonb)`;

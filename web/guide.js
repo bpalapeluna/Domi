@@ -113,6 +113,6 @@
       history.replaceState(null,'',location.pathname+location.search);
     } else if(!seen()) open();
   }
-  if(D.support)D.support.start(launch);
-  else launch();
+  D.support?.start();
+  launch();
 })();

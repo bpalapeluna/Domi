@@ -180,3 +180,23 @@
 ## 2026-12-24 — Automatic recovery after database replacement
 - Supersedes manual reconnection. A stale cookie after a database reset caused 401. Cancel concurrent requests, register once using the saved scope, verify the new cookie and retry only the rejected diagnostic event. Never replay media, escalate scope or renew on 403. Existing off states remain off. Deleting a grant removes its rows but an active browser can register again.
 - All 97 tests passed. Chromium retained the old cookie while a local server switched to a fresh disposable PostgreSQL database. Observed event 401, enable 200, permission 200, event 200, then a single successful event on reload. No production writes.
+
+## 2026-12-24 — First-visit support preference
+- An interrupted first registration persisted the temporary off value. Store library immediately for a new browser and preserve existing off and tech preferences. Activation still requires server authorization.
+- All 98 tests passed. Local Chromium with disposable PostgreSQL retained library through a simulated 503, kept uploads inactive and recovered on reload. Replacing the database also renewed the cookie successfully.
+
+## 2026-12-24 — Library-only support client
+- Supersedes the first-visit default. Removed withLibrary and the separate support-consent.js wrapper. Startup normalizes legacy local values to library, verifies server scope before use and runs independently of the guide. Restricted server grants remain restricted.
+- All 97 tests passed. Local Chromium opened the guide during a stalled registration, normalized off, tech and expired-tech, and recovered against a new disposable PostgreSQL database. No production deployment.
+
+## 2026-12-24 — Cookie-only support startup
+- Removed the redundant local mode, storage listeners and public library getter. The server verifies the cookie on every startup. Only a missing or stale grant triggers registration for diagnostics and gallery access. Old local values are ignored.
+- All 97 tests passed. Chromium opened the guide during pending registration, left legacy storage untouched and recovered automatically after switching to a fresh PostgreSQL database. No production changes.
+
+## 2026-12-24 — Recover after transient support rejection
+- Removed disable() and its calls. Session identity invalidates pending saves. After a forbidden request, the next metric rechecks permission. A failed check or rejected retry applies a 30-second cooldown. Registration still requires a 401. Never replay media.
+- All 98 tests passed. Local Chromium recovered after an intercepted 403 without reloading or registering, then renewed its stale cookie after a disposable PostgreSQL database swap. No production changes.
+
+## 2026-12-24 — Support gallery quota
+- Raised both serialized gallery quotas to 50 GB (50,000,000,000 bytes). The old integer casts caused PostgreSQL 22003 and HTTP 500 above 2 GiB. Compare bigint sums inside the existing locked transaction. No schema migration.
+- All 99 tests passed. Disposable PostgreSQL with synthetic byte counts accepted the exact cap, rejected a one-byte excess and serialized competing uploads across browsers. No production deployment or disk allocation.

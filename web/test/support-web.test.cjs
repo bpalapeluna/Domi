@@ -53,38 +53,42 @@ test('only operational settings are shared with connection and save snapshots',(
   assert.equal(D.supportData.metrics('draw').device,undefined);
 });
 
-test('a single gallery choice enables labeled saves only and a storage change invalidates pending work',async()=>{
-  const D=harness(), requests=[],listeners={};
-  let stored,actions;
+test('server permission gates saves and a forbidden response invalidates pending work',async()=>{
+  const D=harness(), requests=[];
+  let forbidden=false;
   D.on=()=>{};
   D.toast=()=>{};
-  D.supportConsent={mount(api){actions=api;},display(){}};
   const context={
-    D,document:{hidden:false},window:{addEventListener(key,fn){listeners[key]=fn;}},
-    localStorage:{getItem:()=>stored,setItem:(_,value)=>{stored=value;}},
+    D,document:{hidden:false,documentElement:{dataset:{support:'1'}}},window:{},
     setTimeout,clearTimeout,AbortController,fetch:async(path,init)=>{
       requests.push([path,JSON.parse(init.body)]);
+      if(forbidden)return {ok:false,status:403};
       return {ok:true,json:async()=>({library:true})};
     }
   };
   runInNewContext(readFileSync(__dirname+'/../support.js','utf8'),context);
-  D.support.start(()=>{});
-  D.support.metric('visit');
-  assert.deepEqual(requests,[]);
+  const ready=D.support.start();
   const click={isTrusted:true};
   assert.equal(D.support.intent(click,'background'),undefined);
-  await actions.enable(true);
-  assert.equal(stored,'library');
+  await ready;
   assert.equal(requests.filter(([path])=>path==='/ayuda/send').length,0);
   assert.equal(D.support.intent({isTrusted:false},'background'),undefined);
   const save=()=>D.support.intent(click,'background');
   await save()(D.photos.get('secret'));
   const late=save();
-  stored='off';
-  listeners.storage({key:'domi.support.v1'});
+  forbidden=true;
+  D.support.metric('offline');
+  await new Promise(resolve=>setImmediate(resolve));
   await late(D.photos.get('secret'));
   assert.equal(requests.filter(([path])=>path==='/ayuda/send').length,1);
   assert.equal(save(),undefined);
+  forbidden=false;
+  D.support.metric('online');
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(requests.slice(-2).map(([path])=>path),['/ayuda/permission','/ayuda/event']);
+  assert.equal(typeof save(),'function');
+  await late(D.photos.get('secret'));
+  assert.equal(requests.filter(([path])=>path==='/ayuda/send').length,1);
 });
 
 test('the web directory is a standalone deployment with its own runtime and dependencies',()=>{
@@ -102,46 +106,53 @@ test('the web directory is a standalone deployment with its own runtime and depe
 });
 
 /** Simulate expired cookies, parallel requests and a second tab renewing first. */
-async function session(saved,codes,parallel=false){
+async function session(codes,parallel=false,library=true){
   const D=harness(),requests=[],messages=[];
   D.state.online=false;
   D.on=()=>{};
   D.toast=text=>messages.push(text);
   const context={D,document:{hidden:false,documentElement:{dataset:{support:'1'}}},
     window:{addEventListener(){}},setTimeout,clearTimeout,AbortController,
-    localStorage:{getItem:()=>saved,setItem:(_,value)=>{saved=value;}},
     fetch:async(path,init)=>{
       requests.push([path.slice(7),JSON.parse(init.body)]);
       const status=codes.shift()??200;
-      return {ok:status===200,status,json:async()=>({library:!saved.endsWith('tech')})};
+      return {ok:status===200,status,json:async()=>({library})};
     }};
-  for(const file of ['support-consent','support'])
-    runInNewContext(readFileSync(__dirname+'/../'+file+'.js','utf8'),context);
-  D.support.start(()=>{});
+  runInNewContext(readFileSync(__dirname+'/../support.js','utf8'),context);
+  await D.support.start();
   if(parallel)D.support.metric('offline');
   await new Promise(resolve=>setImmediate(resolve));
-  return {D,requests,paths:requests.map(([path])=>path),messages,saved};
+  return {D,requests,paths:requests.map(([path])=>path),messages};
 }
 
-test('stale grant renews once and verifies scope before retrying the visit',async()=>{
-  const result=await session('library',[401,200,200,200]);
-  assert.deepEqual(result.paths,['event','enable','permission','event']);
-  assert.equal(result.requests.at(-1)[1].event,'visit');
-  assert.equal(result.D.support.library(),true);
-  assert.deepEqual(result.messages,[]);
+test('support needs only a cookie and works without local storage',async()=>{
+  const current=await session([]);
+  assert.deepEqual(current.paths,['permission','event']);
+  const stale=await session([401,200,200,200]);
+  assert.deepEqual(stale.paths,['permission','enable','permission','event']);
+  assert.equal(stale.requests[1][1].library,true);
 });
 
-test('parallel failures share recovery and a conflicting registration requires verification',async()=>{
-  const result=await session('tech',[401,401,409,200,200],true);
-  assert.deepEqual(result.paths,['event','event','enable','permission','event']);
-  assert.equal(result.requests[2][1].library,false);
-  assert.equal(result.saved,'tech');
+test('parallel failures share a single recovery and check conflicts',async()=>{
+  const result=await session([200,401,401,409,200,200],true);
+  assert.deepEqual(result.paths,['permission','event','event','enable','permission','event']);
+  assert.equal(result.requests[3][1].library,true);
 });
 
-test('expired preferences recover, disabled and forbidden sessions stay inactive',async()=>{
-  assert.deepEqual((await session('expired-tech',[])).paths,['enable','permission','event']);
-  assert.deepEqual((await session('off',[])).paths,[]);
-  assert.deepEqual((await session('library',[403])).paths,['event']);
-  assert.deepEqual((await session('library',[401,200,200,401])).paths,['event','enable','permission','event']);
-  assert.deepEqual((await session('library',[401,200,401])).paths,['event','enable','permission']);
+test('support fails closed for forbidden, unavailable and restricted sessions',async()=>{
+  for(const codes of [[503],[403],[200],[401,409,200],[401,200,401]]){
+    const result=await session(codes,false,false);
+    assert.equal(result.D.support.intent({isTrusted:true},'background'),undefined);
+    assert.ok(!result.paths.includes('event'));
+    assert.ok(result.paths.length<=3);
+  }
+});
+
+test('forbidden events allow a permission check without new grants or repeated polling',async()=>{
+  const result=await session([200,403,403]);
+  result.D.support.metric('online');
+  result.D.support.metric('offline');
+  await new Promise(resolve=>setImmediate(resolve));
+  result.D.support.metric('online');
+  assert.deepEqual(result.requests.map(([path])=>path),['permission','event','permission']);
 });

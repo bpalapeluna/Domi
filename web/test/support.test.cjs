@@ -166,3 +166,24 @@ databaseTest('PostgreSQL preserves shared history across processes without persi
   assert.equal(feed.events[0].event,'visit');
   assert.equal(feed.shares.length,1);
 });
+
+databaseTest('50 GB shared quota accepts the exact boundary and rejects one extra byte',async t=>{
+  const {post,databaseUrl}=await setup(t);
+  const first=(await post('enable',choice)).cookie;
+  const second=(await post('enable',choice)).cookie;
+  const sql=require('postgres').default(databaseUrl);
+  t.after(()=>sql.end());
+  const bytes=Buffer.byteLength(JSON.stringify(shot));
+  // Seed only accounting rows, keeping the disposable database small.
+  await sql`INSERT INTO domi_support.shares(browser,at,count,kind,bytes,payload)
+    SELECT (SELECT min(id) FROM domi_support.grants),0,1,'screen',
+      CASE WHEN n=25 THEN 2000000000-${bytes}::int ELSE 2000000000 END,'{}'::jsonb
+    FROM generate_series(1,25) AS n`;
+  const larger={items:[{...shot.items[0],text:shot.items[0].text+'!'}]};
+  assert.equal((await post('send',larger,first)).status,413);
+  assert.equal((await post('send',larger,second)).status,413);
+  const results=await Promise.all([first,second].map(cookie=>post('send',shot,cookie)));
+  assert.deepEqual(results.map(r=>r.status).sort(),[200,413]);
+  const [row]=await sql`SELECT sum(bytes)::text AS total FROM domi_support.shares`;
+  assert.equal(row.total,'50000000000');
+});
