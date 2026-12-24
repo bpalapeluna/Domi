@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Soporte del clip · Palape</title>
+  <link rel="icon" href="/rocco.png">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/workspace.css">
+  <link rel="stylesheet" href="/panel.css">
+  <script defer src="/api.js"></script>
+  <script defer src="/icons.js"></script>
+  <script defer src="/postcard-art.js"></script>
+  <script defer src="/postcard-scenes.js"></script>
+  <script defer src="/postcards.js"></script>
+  <script defer src="/mask.js"></script>
+  <script defer src="/animation.js"></script>
+  <script defer src="/preview.js"></script>
+  <script defer src="/panel.js"></script>
+</head>
+<body>
+  <main>
+    <div id="login" class="paper">
+      <img src="/rocco.png" alt="" width="60" height="60">
+      <h1>Soporte del clip</h1>
+      <p>Acceso privado de Palape</p>
+      <form class="stack" method="post">
+        <label class="field">Contraseña<input id="password" type="password" autocomplete="current-password" required maxlength="256"></label>
+        <button class="btn">Entrar</button>
+      </form>
+    </div>
+    <p role="status" id="notice"></p>
+    <section id="panel" hidden>
+      <header class="row wrap">
+        <img src="/rocco.png" alt="" width="42" height="42">
+        <h1>Soporte del clip</h1>
+        <button id="notify" class="btn ghost sm">Activar avisos</button>
+        <button id="exit" class="btn ghost sm">Salir</button>
+      </header>
+      <p id="fresh" role="status"></p>
+      <div class="columns">
+        <section class="paper">
+          <h2>Actividad</h2>
+          <p class="hint">El número identifica un navegador, no a una persona.</p>
+          <div id="activity"></div>
+          <button id="more" class="btn ghost sm" hidden>Ver más actividad</button>
+        </section>
+        <section class="paper">
+          <h2>Galería compartida</h2>
+          <p class="hint">Fondos y pantallas enviados a Palape.</p>
+          <div id="library"></div>
+          <button id="older" class="btn ghost sm" hidden>Ver más envíos</button>
+        </section>
+      </div>
+    </section>
+    <dialog id="detail">
+      <button class="ib dismiss" aria-label="Cerrar">×</button>
+      <h2>Contenido compartido</h2>
+      <div id="art"></div>
+    </dialog>
+  </main>
+</body>
+</html>

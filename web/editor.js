@@ -167,7 +167,8 @@
     if (!dirty || await D.ask('¿Salir sin guardar los cambios?', 'Salir', true)) close();
   }
 
-  async function save() {
+  async function save(event) {
+    const share=state.trial?null:D.support?.intent(event,'screen');
     if (D.bytes(draft.text) > 200) return D.toast('El texto es demasiado largo (máx. 200 bytes)', 'err');
     if (draft.bg === 'image' && !draft.image) return D.toast('Elige una imagen para el fondo', 'err');
     const cfg = D.clone(state.config), isNew = idx >= cfg.messages.length;
@@ -175,6 +176,7 @@
     draft.name = draft.name.trim().slice(0, 24) || D.stripEmoji(draft.text).replace(/\s+/g, ' ').slice(0, 24) || 'Mensaje';
     if (isNew) { cfg.messages.push(draft); idx = cfg.messages.length - 1; } else cfg.messages[idx] = draft;
     if (!(await D.saveConfig(cfg))) return;
+    share?.(state.config.messages[idx],idx);
     dirty = false;
     close(idx);
     D.toast(state.trial ? 'Guardado en esta pestaña' : '¡Guardado!');
@@ -200,7 +202,7 @@
       h('header', { class: 'ehead' },
         h('button', {class:'btn ghost sm',onclick:exit},D.icon('back'),'Atrás'),
         h('strong', {id:'editor-title'}, i >= cfg.messages.length ? 'Nuevo mensaje' : 'Editar mensaje'),
-        h('button', {class:'btn sm', onclick:save}, 'Guardar')),
+        h('button', {class:'btn sm', onclick:save,id:'save-message'}, 'Guardar')),
       h('div',{class:'compose'},h('div',{class:'sticky'},prevBox,stat),
         h('div',{class:'options'},parts,scroller)));
     D.$('#desk').inert=true;

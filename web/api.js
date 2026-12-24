@@ -101,7 +101,7 @@ const D = { state: { config: null, status: {}, fonts: [], online: false, trial: 
       if (D.updating) throw Error('Espera a que termine la actualización.');
       if (!clip) throw Error('Conecta el clip primero.');
       return await clip.command(op, body);
-    } catch (error) { report(error, opts.quiet); return null; }
+    } catch (error) { D.support?.metric('ble-error'); report(error, opts.quiet); return null; }
   };
 
   /** Keep an install tied to the same BLE session through download and transfer. */
@@ -168,9 +168,10 @@ const D = { state: { config: null, status: {}, fonts: [], online: false, trial: 
       state.config = D.landscapeConfig(result.config);
       state.status.images = result.images;
       if (result.warning) D.toast(result.warning, 'err');
+      D.support?.metric('saved');
       D.emit('state');
       return true;
-    } catch (error) { report(error); return false; }
+    } catch (error) { D.support?.metric('save-error'); report(error); return false; }
     finally {
       D.saving = false;
       document.body.classList.remove('sending');
@@ -220,6 +221,7 @@ const D = { state: { config: null, status: {}, fonts: [], online: false, trial: 
       clip?.close();
       disconnected();
       report(error, true);
+      D.support?.metric('pair-error');
       const message = error.name === 'NotFoundError' ? 'No elegiste un clip. Si no aparece, mantén presionado el botón de abajo un segundo y vuelve a intentar.' : D.lastError;
       notice.textContent = message;
       if (!origin.open) D.toast(message, 'err');

@@ -135,3 +135,32 @@
 - Challenge: the browser preview looked fine because the dots come from the decoder's Bayer dither (`JD_BAYER`), not from the file → repaint after decoding. Challenge: 823 of about 2,950 bytes per frame were repeated JPEG headers → store them once (DGA2) and spend the space on resolution and a lossless background mask. See `docs/decisions.md`.
 - Result with the same decoder: 0 green pixels of 194,400 in 24 frames. The cut-out test loop rose from 192×108 to 240×135 within the same slot. A gradient showed no banding. A busy full-frame video stays at 128×72, limited by the 64 KiB slot. No physical clip test.
 - Lesson: check GIF quality with the device decoder and RGB565, never only in the browser.
+
+## 2026-12-23 — Christmas gift box label
+- Made a standalone 90 × 60 mm landscape PNG at 508 dpi and one A4 cutout. The owner chose this label in place of the earlier printed cards. Keep the original cards and website unchanged.
+- Challenge: the outside of the box should keep the character a surprise → draw a winter village with a tree and gifts and leave out the character, paw prints and hearts. At the owner's request, omit the title layer so the original night sky fills that space. All pixels outside the title area are unchanged. Corrected dimensions are 9 cm wide and 6 cm tall.
+- Verified the PNG print density, PDF placement and QR target https://domi.aguasiquique.cl/ in the PNG and PDF renders from 96 to 600 dpi. Physical printing remains unverified.
+
+## 2026-12-23 — Optional support panel for Palape
+- Added a separate first-visit choice, visible sharing state and same-origin owner console at `/soporte`. Diagnostics and the optional shared album use separate payloads. Once enabled, labeled saves share new fitted backgrounds or saved screens without a second prompt. A separate preview sends existing screens. Stop deletes the browser's records and leaves local saves untouched.
+- Challenge: a static site cannot safely hold database credentials → serve the same web files and API from one Node service, configured with an external PostgreSQL URL and a separate panel password. Standalone hosting and incomplete configuration preserve the normal editor. See `web/README.md`.
+- Challenge: the ESP32 returns settings and slot identifiers without custom pixels → show the layout on connection and use only locally available art for shared previews. WebKit rejected the initial origin check with a no-referrer policy → keep same-origin referrers and test both browsers.
+- Verified 90 tests with PostgreSQL 18, Chrome and WebKit against simulated Bluetooth, cookie isolation, withdrawal, photo previews, animated loops, guide and firmware file delivery, and persistence after recreating the web container. No production migration or device writes.
+
+## 2026-12-23 — Self-contained web deployment
+- Challenge: the host detects the build at the configured source directory and cannot use files above it → moved the Dockerfile, Node service, owner page, environment example, package lock, tests and deployment guide inside `web/`. The root package only delegates to the web test suite.
+- Keep `index.html` and `soporte.html` together and serve the latter at `/soporte`. The Node file handler restricts public paths. Docker excludes tests, local environment files and development metadata. The previous domain and firmware paths are unchanged.
+- Verified all 78 project tests and 13 web tests, a web-only Docker build, PostgreSQL persistence across container recreation, and the consent, sharing and deletion flows in Chrome and WebKit with simulated Bluetooth. No production deployment.
+
+## 2026-12-23 — Drop consent UI, self-monitoring only
+- The owner stated the clip has one user (himself, also the panel owner) and asked to remove the support panel's consent dialog, the "Privacidad" on-page control, the "share with Palape" wording on save/upload buttons, and the 30-day history retention. The note above calling this "a gift for the user's friend Domi" is confirmed stale; left as is per the owner.
+- Challenge: the previous share-intent check gated on the button's own text containing "compartir" → removing that wording would have silently broken sharing. Dropped the text check; `library()` mode alone now gates it.
+- `web/support-consent.js` auto-enables diagnostics+gallery on first visit and renders no DOM. Deleted `web/support.css` (its banner/dialog rules had nothing left to style). Withdrawal/deletion now go through `POST /ayuda/stop`/`clear` or directly in PostgreSQL, not an on-page button. `web/server/store.cjs` keeps events/shares indefinitely; only the 180-day browser grant cookie still expires.
+- Verified all 78 project tests and 13 web tests (PostgreSQL via Docker) pass after updating the affected assertions.
+
+## 2026-12-23 — Remove /ayuda/stop and /ayuda/clear
+- Follow-up to the entry above: owner asked to delete the withdrawal (`stop`) and gallery-deletion (`clear`) routes entirely, confirming he'll delete rows in PostgreSQL directly instead.
+- Removed `store.cjs`'s `stop`/`clear`, `server.cjs`'s matching branches, and the now-dead client machinery that only existed to call them: `support.js`'s `stop`, `clear`, `snapshot` (unused once the consent UI's preview screen was gone) and the `pending` mode (a retry state for a `stop` that no longer exists). A 409 "already granted" conflict now just surfaces an error instead of attempting self-repair via `stop`.
+- Current state of the support panel: no consent dialog, no on-page control, no API withdrawal route, indefinite history. The only way to stop or delete a browser's data is a direct `DELETE` on `domi_support.grants` (cascades to `events`/`shares`).
+- Also reworded the three remaining error-path toasts that still said "Palape"/"compartir" (`support-data.js`'s `screen()` guard, `support.js`'s network-failure and sync-failure toasts) to generic text. No file loaded by `index.html` mentions Palape or sharing anymore; only `panel.js` (served solely at `/soporte`) does.
+- Verified all 78 project tests and 13 web tests pass after rewriting the affected assertions.

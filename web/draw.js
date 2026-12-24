@@ -183,7 +183,8 @@
     addButton.textContent='Añadir a la galería';
   }
   /** Wait for the local write before offering to start a message. */
-  async function upload() {
+  async function upload(event) {
+    const share=D.support?.intent(event,'background');
     const input=nameIn.value, edits=ph?.frames ? {...ph} : null;
     if(!edits) finishPhoto();
     const request=photoRequest, current=()=>request===photoRequest;
@@ -195,6 +196,9 @@
         : {buffer:encode(),thumb:cv.toDataURL('image/png')};
       if(!current() || !photo) return;
       const id=await D.gallery.add(input,photo);
+      if(!current()) return;
+      D.support?.metric(photo.frames?'gif':'photo');
+      await share?.(photo);
       if(!current()) return;
       if(nameIn.value===input) nameIn.value='';
       const local=D.photos.get(id).temporary
@@ -251,7 +255,7 @@
       h('div',{class:'add-image'},
         h('label',{class:'field'},h('span',{class:'lbl'},'Nombre de la imagen'),nameIn),
         addButton),
-      h('p',{class:'hint'},'Tus fondos se guardan en este navegador. El clip solo recibe los que uses al guardar tus mensajes.'),
+      h('p',{class:'hint'},'El clip solo recibe los fondos que uses al guardar tus mensajes.'),
       gal);
     initCanvas(); bindCanvas(); renderOpts(); renderGallery();
     let owner=state.trial;

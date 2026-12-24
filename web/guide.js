@@ -107,8 +107,12 @@
     finally { back.disabled=chapters.disabled=false; }
   };
   $('.help').onclick=()=>open();
-  if(window.location?.hash==='#conectar') {
-    open(steps.length-1);
-    history.replaceState(null,'',location.pathname+location.search);
-  } else if(!seen()) open();
+  function launch(){
+    if(window.location?.hash==='#conectar') {
+      open(steps.length-1);
+      history.replaceState(null,'',location.pathname+location.search);
+    } else if(!seen()) open();
+  }
+  if(D.support)D.support.start(launch);
+  else launch();
 })();

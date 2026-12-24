@@ -10,7 +10,9 @@ The classic LilyGO T-Display always boots into Rocco, a local virtual pet. The a
 flowchart LR
   Owner[pnpm release on owner Mac] -->|Signed metadata and application| Git[GitHub push]
   Git -->|Automatic deployment| Host
-  Host[HTTPS static host] --> Welcome[Gift scene and letter]
+  Host[HTTPS site] -->|Standalone editor| Welcome[Gift scene and letter]
+  Host -->|Configured Node service| Decision[Optional support choice]
+  Decision --> Welcome
   Welcome -->|First visit or help| Guide[Six clip tutorials]
   Model[Offline 3D studio] -->|MP4 and JPEG| Host
   Model -->|Illustrations| CardsPDF[A4 gift cards and QR]
@@ -81,10 +83,38 @@ flowchart LR
 
 ### Browser gallery schema and lifecycle
 
-- `web/gallery.js` opens IndexedDB `domi-gallery` version 1. The `backgrounds` store uses `id` as its key and a unique index on `slug` for normalized names. Each record holds a label, creation time in milliseconds, a prepared binary buffer and an optional PNG data URL for static previews. The buffer is a 240 × 135 RGB565 upload with its four-byte header or a complete DGA1 sequence. The original file stays with its owner.
-- An ID combines up to 12 permitted name characters with two hyphens and ten random hexadecimal digits. The clip stores that ID in the existing image field. The local display name is independent of the ID. Two phones can each name a different image the same way. No server account or cloud copy is involved.
+- `web/gallery.js` opens IndexedDB `domi-gallery` version 1. The `backgrounds` store uses `id` as its key and a unique index on `slug` for normalized names. Each record holds a label, creation time in milliseconds, a prepared binary buffer and an optional PNG data URL for static previews. The buffer is a 240 × 135 RGB565 upload with its four-byte header or a complete DGA1 or DGA2 sequence. The original file stays with its owner.
+- An ID combines up to 12 permitted name characters with two hyphens and ten random hexadecimal digits. The clip stores that ID in the existing image field. The local display name is independent of the ID. Two phones can each name a different image the same way. The gallery works without an account. The optional support album holds separate copies of explicit shared saves.
 - `web/backgrounds.js` merges local records with the connected slot list by ID. An unknown custom slot has an identifier and a placeholder because the protocol cannot retrieve pixels. Saving the last message change that drops a reference frees the clip slot after confirmation. Only explicit gallery deletion removes a local record.
 - Add and delete operations wait for transaction completion. An unavailable store or failed insert leaves a visibly temporary item. Invalid records are skipped with a warning. The gallery belongs to this origin and browser profile. Clearing site data, private browsing and [browser storage limits](https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria) can remove local copies.
+
+### Optional support API and PostgreSQL schema
+
+The web directory is an independent Node package. `web/server/server.cjs` serves `web/index.html` and maps `/soporte` to `web/soporte.html`. `web/server/static.cjs` restricts HTTP access to browser assets, approved public folders and these page routes. The Node service adds `data-support="1"` to the root HTML only when initialized. `web/support-consent.js` enables diagnostics and the gallery automatically on first visit, silently and with no on-page control. `web/support.js` checks the local `domi.support.v1` choice and uses a separate HttpOnly grant cookie. There is no withdrawal or deletion route; delete rows directly in PostgreSQL. With support disabled the editor has no marker and makes no support calls.
+
+```mermaid
+flowchart LR
+  First[First visit] --> Grant[Diagnostics and gallery granted automatically]
+  Grant --> Events[Allowlisted events]
+  Grant --> Save[Labeled saves]
+  Events -->|POST event| Service[Same-origin Node service]
+  Save -->|POST send| Service
+  Service --> DB[(Private PostgreSQL schema)]
+  Panel[Authenticated owner at /soporte] -->|Read feed and individual sends| Service
+  Admin[Direct SQL delete] -.-> DB
+```
+
+`GET /soporte` serves a login shell. Each action uses same-origin `POST /ayuda/<action>` with JSON. Visitor and owner cookies are separate, SameSite=Strict, HttpOnly and Secure under HTTPS. Rate limits are per service. Responses are private and uncached. Body limits are 4096 bytes, except `send` at 1,900,000 bytes.
+
+| Action | Scope | Request and effect |
+| --- | --- | --- |
+| `enable`, `permission` | Automatic on first visit, then visitor | Version 1, diagnostics true and a gallery boolean create a 180-day grant. Permission checks the chosen scope. |
+| `event` | Either grant | Visits, editor sections, saves, background additions, error categories, connections, battery, firmware and counts. Connection and save events also accept playback, sleep, rotation, power, free space and screen layout. No names, text, original URLs or image data. |
+| `send` | Gallery grant | One to twenty approved items, sent as a background or screen is saved. Custom art available only on the device has no retrievable pixels. There is no `clear` or `stop` route; delete `domi_support.grants` rows directly in PostgreSQL to remove a grant and its cascaded events/shares. |
+| `login`, `logout` | Owner | Check the environment password, issue or expire an eight-hour in-memory session. |
+| `feed`, `view` | Authenticated owner | Latest visit and pages of 100 events and 40 share summaries with optional `before` and `older` ID cursors. Fetch one unexpired shared payload by ID. |
+
+The private `domi_support` schema uses integer identity keys and server timestamps in epoch milliseconds. `grants(id, digest, consented, version, library, expires)` stores a SHA-256 digest of a random token. `events(id, browser, at, metrics)` holds validated JSONB metrics. `shares(id, browser, at, count, kind, bytes, payload)` stores the item summary and JSONB payload with base64 media. Both browser keys reference grants with cascading deletes. Indexes cover timestamps and browser references. Transactional limits cap grants and stored shares. History (events and shares) is kept indefinitely; only the 180-day browser grant itself expires. Startup and minute cleanup remove expired grants. No server copy syncs back into the editor or ESP32.
 
 ### First visit and printed cards
 
@@ -97,9 +127,11 @@ flowchart LR
 
 ## Deployment
 
-- Bump `mediaVersion` in `web/guide.js` when replacing a film or poster. Run `pnpm exec node tools/web-assets.cjs` after changing scripts or stylesheets. It updates the `?v=` keys in `web/index.html` with the first 12 hex digits of the file hashes. `pnpm test` checks them. For a local preview run `pnpm exec python3 -m http.server 5186 --bind 127.0.0.1 --directory web`.
-- Photo import in `web/draw.js` decodes local files with `createImageBitmap`. The image element fallback and gallery thumbnails use `data:` URLs, which the host allows in `img-src`. Keep photos local until saving a message.
-- The owner's GitHub push triggers the existing static deployment of `web/` to HTTPS. Serve index.html, its siblings, the entire firmware directory and `web/guide/` at the same relative paths. Serve MP4 as `video/mp4` with byte range support for seeking. The local Python preview may ignore range requests. The editor needs no hosted build or backend. Web Bluetooth requires a compatible browser such as [Chrome on Android](https://developer.chrome.com/docs/capabilities/bluetooth). Safari on iOS lacks this API. Local development can use localhost.
+- The hosting service uses `web/` as its complete build context and discovers `web/Dockerfile` there. The image installs its own locked dependencies and serves the existing domain on internal port 8080. Provide `PUBLIC_ORIGIN`, `PANEL_PASSWORD` and `DATABASE_URL` at runtime. See the [web deployment guide](../web/README.md). The optional `web/support.compose.yaml` uses the same build context.
+
+- Bump `mediaVersion` in `web/guide.js` when replacing a film or poster. Run `pnpm exec node tools/web-assets.cjs` after changing scripts or stylesheets. It updates the `?v=` keys in `web/index.html` with the first 12 hex digits of the file hashes. `pnpm test` checks them. For a local preview run `pnpm --dir web install --frozen-lockfile` and `pnpm --dir web start` on loopback. Never expose the source directory with an unrestricted static server.
+- Photo import in `web/draw.js` decodes local files with `createImageBitmap`. The image element fallback and gallery thumbnails use `data:` URLs, which the host allows in `img-src`. Opening or adjusting a photo stays local. Shared gallery saves use only the prepared representation.
+- The existing production deployment tracks GitHub. A static host alone cannot run the support API. The Node service serves the editor with support disabled when credentials are absent. It serves MP4 as `video/mp4` with byte ranges for seeking. Web Bluetooth requires a compatible browser such as [Chrome on Android](https://developer.chrome.com/docs/capabilities/bluetooth). Safari on iOS lacks this API. Local development can use localhost.
 - One-time USB migration for 2.1.0 and earlier: export settings first, retain original pictures and use `pnpm exec "$HOME/.platformio/penv/bin/pio" run -e lilygo-t-display -t upload` on the identified classic T-Display. This installs the bootloader, two-slot table and update receiver. Do not erase flash or upload a filesystem. The application file served by the editor alone cannot migrate the table. The pre-build hook creates compact fonts from the installed LovyanGFX dependency.
 - Hold the select button (bottom in default landscape) for one second after boot. Click “Conectar mi clip” in the last chapter or “Conectar por Bluetooth” in the ordinary pairing dialog. Select Domi-Clip within 60 seconds. One central at a time. The window limits discovery but there is no pairing PIN or authenticated client identity. Use in a trusted location. Disconnect and hold again to reopen.
 - Run `pnpm test` for protocol, layout, font, sprite and game tests. Host tests use Python 3 and a C++17 compiler (`CXX` or `c++`). On hardware verify a full photo, interrupted transfer, restart, cleanup, 180° flip and deep sleep. Keep originals separately. Example drafts expire with the tab. JSON backups omit gallery pixels.

@@ -93,6 +93,7 @@
       pending = release.version;
       reconnect('Actualización enviada', 'El clip se reiniciará. Cuando vuelva Rocco, conéctalo otra vez para confirmar la versión.');
     } catch (error) {
+      D.support?.metric('update-error');
       if (state.online) offer(release, error.message || 'No se pudo actualizar el clip.');
       else reconnect('Se interrumpió la conexión', 'Vuelve a conectar el clip para comprobar la versión y reintentar si hace falta.');
     } finally { lock(false); }

@@ -1,5 +1,20 @@
 # Decisions
 
+## 2026-12-23 — Drop the consent screen; self-monitoring, indefinite history
+- The owner confirmed they are both the visitor (Domi) and the panel owner (Palape): no other person uses the clip or is monitored. The separate first-visit consent dialog, the "share with Palape" wording on buttons and the decline option served no purpose for a single self-administered device.
+- Enable diagnostics and the gallery automatically on first visit, with no dialog. Drop the "Añadir y compartir con Palape" / "Guardar y compartir" button labels and the post-upload "se compartió" notices; buttons read the same as before support existed. Removed the unused `decline` action and the button-text intent guard it required.
+- Removed the on-page "Privacidad" control too (`web/support-consent.js` is now a silent auto-enable with no DOM, `web/support.css` deleted): the owner withdraws or deletes by editing the PostgreSQL rows directly instead. `support-consent.js` keeps only the mount/display interface `web/support.js` calls.
+- Made event and share history indefinite instead of a 30-day cutoff (`web/server/store.cjs`); only the 180-day browser grant cookie still expires. If this is ever shared with someone else, reintroduce consent, a visible control and a retention limit first.
+
+## 2026-12-23 — Deploy the web directory independently
+- The hosting service discovers the build recipe inside the configured web directory. A project-root build would require changing that deployment. Keep the editor and console side by side and put the Node backend, dependency lock, tests and Dockerfile in the same self-contained directory.
+- Use `web/` as the entire Docker build context. Copy only the public assets and server modules into the runtime. Restrict HTTP delivery to explicit public routes. Keep database credentials in runtime environment variables. The repository-level test command delegates to the independent web suite.
+
+## 2026-12-23 — Optional support for the gift
+- The gift is already in use and its public URL does not identify the visitor. Keep support optional and name Palape in a separate first-visit decision. Declining preserves the whole editor. Make sharing visible and reversible, with server-side deletion.
+- Use two different contracts. A remembered choice enables only enumerated technical events and device metrics. A separate opt-in enables explicitly labeled shared saves for new screens and prepared backgrounds. Previously saved screens require the user to send a snapshot. Ignore draft edits and file selection. Retain history for up to 30 days. The clip exposes playlist settings but cannot return custom pixel data over BLE.
+- Serve the existing site and a private panel from one Node service. The owner will provision PostgreSQL separately and set server environment variables. Use a private schema, transactional quota checks and the pinned Postgres.js client. Keep secrets outside the web root. Static hosting and an unconfigured service continue to serve the editor without support. Never expose database credentials to the browser.
+
 ## 2026-12-22 — Exact GIF backgrounds beside JPEG frames (DGA2)
 - Context: on the clip, black backgrounds showed green dots and cut-out characters had a JPEG halo. The LovyanGFX decoder adds a Bayer offset of up to 5 to luma, which RGB565 turns into pure green on a quarter of black pixels.
 - Options: patch the pinned library, switch to a lossless palette codec, or keep JPEG and store the flat background separately. A palette codec would not hold photographic loops in 64 KiB, and patching the library alone leaves the halo.

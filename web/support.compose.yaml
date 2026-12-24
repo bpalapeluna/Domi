@@ -1,0 +1,17 @@
+services:
+  gift:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-https://domi.aguasiquique.cl}
+      DATABASE_URL: ${DATABASE_URL:-}
+      PANEL_PASSWORD: ${PANEL_PASSWORD:-}
+    expose:
+      - 8080
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true

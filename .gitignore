@@ -13,3 +13,8 @@ node_modules/
 *.key
 web/firmware/**/*.tmp
 src/release.h.tmp
+
+# Private support credentials
+.env
+.env.*
+!.env.example

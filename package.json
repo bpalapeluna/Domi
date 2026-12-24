@@ -1,7 +1,7 @@
 {
   "private": true,
   "scripts": {
-    "test": "node --test test/*.test.cjs",
+    "test": "node --test test/*.test.cjs && pnpm --dir web test",
     "release": "node tools/release.cjs"
   }
 }
