@@ -2,7 +2,7 @@
 (() => {
   if(document.documentElement.dataset.support!=='1' || !D.supportData || window.top!==window.self)return;
   const {state,supportData:data}=D;
-  let session=null,checking=false,nextCheck=Infinity,warned=false;
+  let session=null,checking=false,nextCheck=Infinity;
   const inflight=new Set();
   async function post(route,body={}){
     const controller=new AbortController();
@@ -36,19 +36,16 @@
     }finally{checking=false;}
     if(event)metric(event,false);
   }
-  function failed(error,version,{content=false,event,retry=true}){
+  function failed(error,version,{event,retry=true}={}){
     if(version!==session)return;
     if(error.status===401 || error.status===403){
-      if(content)D.toast('Se guardó aquí, pero no se sincronizó.','info');
       session=null;
       inflight.forEach(controller=>controller.abort());
       nextCheck=retry?0:Date.now()+30000;
       if(error.status===401 && retry)return connect(event,true);
       return;
     }
-    if(content)return D.toast('Se guardó aquí, pero no se sincronizó.','err');
-    if(!warned)D.toast('El diagnóstico no llegó al panel. Puedes seguir usando el clip.','info');
-    warned=true;
+    console.warn('Support request failed',error.status||error.name);
   }
 
   function metric(event,retry=true){
@@ -61,7 +58,7 @@
     if(event==='sync' && signature===session.last)return;
     if(event==='sync')session.last=signature;
     const version=session;
-    post('event',info).then(()=>{warned=false;}).catch(e=>failed(e,version,{event,retry}));
+    post('event',info).catch(e=>failed(e,version,{event,retry}));
   }
 
   /** Capture intent at the visible button press. Recheck scope after asynchronous BLE/encoding. */
@@ -74,7 +71,7 @@
         const item=kind==='screen'?data.screen(value,index):data.background(value);
         await post('send',{items:[item]});
         return version===session;
-      }catch(error){failed(error,version,{content:true});}
+      }catch(error){failed(error,version);}
     };
   }
 
@@ -100,5 +97,21 @@
   D.on('offline',()=>metric('offline'));
   D.on('status',()=>metric('sync'));
   D.on('tab',tab=>{if(state.online || state.trial)metric(tab);});
-  D.support={start,metric,intent};
+  /** Only a committed server receipt permits a destructive operation. */
+  async function backup(event,details){
+    if(!session || document.hidden)return null;
+    const version=session;
+    try{
+      const {ok,snapshot}=await post('send',data.deletion(event,details));
+      if(!ok || !Number.isSafeInteger(snapshot) || snapshot<=0 || version!==session)return null;
+      return async(ids=[])=>{
+        try{await post('deleted',{snapshot,ids});}
+        catch(error){failed(error,version,{retry:false});}
+      };
+    }catch(error){
+      failed(error,version);
+      return null;
+    }
+  }
+  D.support={start,metric,intent,backup};
 })();

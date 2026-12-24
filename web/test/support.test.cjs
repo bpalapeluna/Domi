@@ -187,3 +187,53 @@ databaseTest('50 GB shared quota accepts the exact boundary and rejects one extr
   const [row]=await sql`SELECT sum(bytes)::text AS total FROM domi_support.shares`;
   assert.equal(row.total,'50000000000');
 });
+
+databaseTest('owner activity distinguishes gallery deletion and clip saves without content',async t=>{
+  const {post}=await setup(t);
+  const guest=(await post('enable',choice)).cookie;
+  const events=[{event:'gif-deleted'},{event:'background-deleted'},
+    ...['message-created','message-edited','message-deleted','message-duplicated','message-moved','settings-changed','backup-imported']
+      .map(action=>({event:'saved',action,removed:2}))];
+  for(const item of events)assert.equal((await post('event',item,guest)).status,200);
+  for(const item of [{...visit,removed:1},{event:'saved',removed:16},{event:'saved',action:'private'},
+    {event:'gif-deleted',name:'secret'},{event:'gif-deleted',action:'message-edited'}])
+    assert.equal((await post('event',item,guest)).status,400);
+  const admin=(await post('login',{password})).cookie;
+  const feed=(await post('feed',{},admin)).data;
+  assert.deepEqual(feed.events.map(row=>row.action||row.event),events.reverse().map(row=>row.action||row.event));
+  assert.equal(feed.events[0].removed,2);
+  assert.equal(feed.shares.length,0);
+});
+
+databaseTest('one deletion links the exact private copy to its activity',async t=>{
+  const {post}=await setup(t);
+  const guest=(await post('enable',choice)).cookie;
+  const tech=(await post('enable',{...choice,library:false})).cookie;
+  const admin=(await post('login',{password})).cookie;
+  const deletion={activity:{event:'saved',action:'message-deleted',removed:1},
+    names:['Mensaje especial','Fondo'],ids:['','clip-only']};
+  const body={items:[...shot.items,{kind:'reference'}],deletion};
+  assert.equal((await post('send',body,tech)).status,403);
+  for(const change of [{names:[]},{ids:['','<script>']},{activity:visit},{extra:true},
+    {activity:{event:'saved',action:'message-deleted',removed:2}}])
+    assert.equal((await post('send',{...body,deletion:{...deletion,...change}},guest)).status,400);
+  const {snapshot}= (await post('send',body,guest)).data;
+  assert.ok(Number.isSafeInteger(snapshot));
+  const saved=(await post('feed',{},admin)).data;
+  assert.equal(saved.events.length,0);
+  assert.equal(saved.shares[0].kind,'backup');
+  const other=(await post('enable',choice)).cookie;
+  const receipt={snapshot,ids:['clip-only']};
+  assert.equal((await post('deleted',receipt,other)).status,404);
+  assert.equal((await post('deleted',receipt,guest)).status,200);
+  assert.equal((await post('deleted',receipt,guest)).status,200);
+  const feed=(await post('feed',{},admin)).data;
+  assert.equal(feed.events.length,1);
+  assert.equal(feed.shares.length,1);
+  assert.equal(feed.events[0].snapshot,feed.shares[0].id);
+  assert.deepEqual(feed.events[0].names,deletion.names);
+  assert.ok(!JSON.stringify(feed).includes('Navidad'));
+  const id=feed.events[0].snapshot;
+  assert.equal((await post('view',{id},guest)).status,401);
+  assert.deepEqual((await post('view',{id},admin)).data,body);
+});

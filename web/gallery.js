@@ -110,12 +110,16 @@
   async function remove(id) {
     const item=D.photos.get(id);
     if(!item) return;
+    const confirm=await D.support?.backup(item.frames?'gif-deleted':'background-deleted',{id,photo:item});
+    if(!confirm || D.photos.get(id)!==item)return false;
     if(!item.temporary) {
       try { await transact('readwrite',table=>table.delete(id)); }
       catch { throw Error('No se pudo borrar el fondo de este navegador. Vuelve a intentarlo.'); }
     }
-    D.photos.delete(id);
+    if(!D.photos.delete(id))return;
     D.emit('gallery');
+    await confirm();
+    return true;
   }
 
   const ready=restore();

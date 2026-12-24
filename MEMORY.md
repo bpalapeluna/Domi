@@ -200,3 +200,23 @@
 ## 2026-12-24 — Support gallery quota
 - Raised both serialized gallery quotas to 50 GB (50,000,000,000 bytes). The old integer casts caused PostgreSQL 22003 and HTTP 500 above 2 GiB. Compare bigint sums inside the existing locked transaction. No schema migration.
 - All 99 tests passed. Disposable PostgreSQL with synthetic byte counts accepted the exact cap, rejected a one-byte excess and serialized competing uploads across browsers. No production deployment or disk allocation.
+
+## 2026-12-24 — Gallery deletions and clip action history
+- The generic save event hid the reason for a save. Add an allowlisted action and the count of unused backgrounds absent from the confirmed device response. Distinguish browser GIF and static background deletions after successful removal. Reuse the existing JSONB event store and owner activity feed without names, content or duplicate save events.
+- All 103 tests passed. Chromium and disposable PostgreSQL verified cancellation, a real browser gallery deletion and a simulated clip event in the panel. Simulated BLE tests covered confirmed and cancelled removal. No physical clip or production changes.
+
+## 2026-12-24 — Named deletion snapshots
+- The owner requested identifiable deletion records with a short disclosure in the existing dialog. Gallery deletion, message removal and device pruning now send named clip-format snapshots after completion, or references for inaccessible content. The gallery-authorized send transaction creates the snapshot and its linked owner activity atomically. Generic telemetry remains content-free. Existing records cannot be backfilled.
+- All 105 tests passed. Chromium against disposable PostgreSQL verified the notice, cancellation, a single named gallery deletion and opening the matching preview in the owner panel. Device removal and message payloads were tested with simulated data. No physical clip or deployment.
+
+## 2026-12-24 — Mandatory backup before deletion
+- Removed both deletion backup error toasts. Keep a single retention line in the existing confirmation, without an opt-out. Await a committed backup ID before modifying IndexedDB or the clip. Confirm the actual removal separately using a browser-bound idempotent receipt. Unconfirmed copies remain labeled as preliminary backups.
+- All 106 tests passed. Chromium against disposable PostgreSQL verified cancellation, rejected upload (simulated HTTP 503, original intact, no toast), successful retry, linked activity and preview. No physical clip or deployment.
+
+## 2026-12-24 — Restore message deletion confirmation
+- Replaced the removed confirmDeletion helper with D.ask in main.js. Keep the retention sentence for persistent message deletions. Updated index.html hashes for api.js, backgrounds.js and main.js without changing the owner's gallery handler.
+- All 106 tests passed. Chromium verified cancelling gallery deletion and cancelling and completing trial message deletion. Physical clip not tested.
+
+## 2026-12-24 — Support error-path review
+- Removed obsolete warning state and refreshed main.js and support.js asset hashes. Denials during either backup or completion could leave the session valid. Invalidate pending work consistently without replaying content. The current deletion prompt lacks the previous retention disclosure.
+- All 108 tests passed. Local Chromium with a simulated 403 preserved the gallery original. Verified cancellation for a gallery item and trial message. No device writes or deployment.

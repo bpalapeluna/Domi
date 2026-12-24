@@ -142,7 +142,7 @@ const D = { state: { config: null, status: {}, fonts: [], online: false, trial: 
     return D.ask('Al guardar se quitarán del clip estos fondos ('+names+'). '+hint+' ¿Continuar?', 'Guardar', true);
   }
 
-  D.saveConfig = async (cfg = state.config) => {
+  D.saveConfig = async (cfg = state.config, action, deleted) => {
     if (state.trial) return D.trial.save(cfg);
     if (D.saving || D.updating || !clip) return false;
     D.saving = true;
@@ -160,6 +160,10 @@ const D = { state: { config: null, status: {}, fonts: [], online: false, trial: 
       const unused = state.status.images.filter(n => !names.includes(n));
       if (unused.length && !await confirmRemoval(unused)) return false;
       if (session !== clip) return false;
+      const destructive=deleted || unused.length;
+      const confirm=destructive && await D.support?.backup(
+        {event:'saved',action,removed:unused.length},{...deleted,ids:unused});
+      if (session !== clip || (destructive && !confirm)) return false;
       document.body.classList.add('sending');
       await transfer(session, names);
       if (session !== clip) return false;
@@ -168,7 +172,10 @@ const D = { state: { config: null, status: {}, fonts: [], online: false, trial: 
       state.config = D.landscapeConfig(result.config);
       state.status.images = result.images;
       if (result.warning) D.toast(result.warning, 'err');
-      D.support?.metric('saved');
+      const ids=unused.filter(id=>!result.images.includes(id));
+      const activity={event:'saved',action,removed:ids.length};
+      if(deleted || ids.length)void confirm(ids);
+      else D.support?.metric(activity);
       D.emit('state');
       return true;
     } catch (error) { D.support?.metric('save-error'); report(error); return false; }

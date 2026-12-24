@@ -16,8 +16,13 @@
     if(['seq','random'].includes(order))device.order=order;
     return device;
   }
-  function metrics(event){
+  function metrics(input){
+    const event=typeof input==='string'?input:input.event;
     const info={event};
+    if(event==='saved'){
+      if(input.action)info.action=input.action;
+      if(input.removed)info.removed=input.removed;
+    }
     if(!state.online || state.trial)return info;
     const {batPct,version,images}=state.status;
     if(Number.isInteger(batPct) && batPct>=0 && batPct<=100)info.battery=batPct;
@@ -51,5 +56,21 @@
     }
     return item;
   }
-  D.supportData={metrics,background,screen};
+  /** Preserve display order and mark backgrounds whose bytes are unavailable. */
+  function deletion(input,{id,photo,message,index,ids=[]}){
+    const items=[],names=[],keys=[];
+    function add(item,name,key=''){
+      items.push(item);
+      names.push(name);
+      keys.push(key);
+    }
+    if(photo)add(background(photo),photo.label,id);
+    if(message)add(screen(message,index),message.name || 'Mensaje '+(index+1),message.bg==='image'?message.image:'');
+    for(const key of ids){
+      const local=D.photos.get(key);
+      add(local?background(local):{kind:'reference'},D.imageLabel(key),key);
+    }
+    return {items,deletion:{activity:metrics(input),names,ids:keys}};
+  }
+  D.supportData={metrics,background,screen,deletion};
 })();

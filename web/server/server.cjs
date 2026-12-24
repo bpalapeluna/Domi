@@ -81,7 +81,15 @@ async function visitorRoute(store,path,body,{token,set},limit){
   } else if(path==='send'){
     if(!grant.library)deny(403);
     limit('send',40);
-    await store.send(grant.id,body);
+    const snapshot=await store.send(grant.id,body);
+    if(snapshot)return {ok:true,snapshot};
+  } else if(path==='deleted'){
+    if(!grant.library)deny(403);
+    limit('deleted',40);
+    fields(body,['snapshot','ids']);
+    check(integer(body.snapshot,1,2147483647) && Array.isArray(body.ids) && body.ids.length<=15);
+    check(body.ids.every(id=>typeof id==='string') && new Set(body.ids).size===body.ids.length);
+    if(!await store.deleted(grant.id,body))deny(404);
   } else deny(404);
   return {ok:true};
 }

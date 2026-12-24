@@ -116,7 +116,7 @@ async function session(codes,parallel=false,library=true){
     fetch:async(path,init)=>{
       requests.push([path.slice(7),JSON.parse(init.body)]);
       const status=codes.shift()??200;
-      return {ok:status===200,status,json:async()=>({library})};
+      return {ok:status===200,status,json:async()=>path==='/ayuda/send'?{ok:true,snapshot:7}:{library}};
     }};
   runInNewContext(readFileSync(__dirname+'/../support.js','utf8'),context);
   await D.support.start();
@@ -155,4 +155,48 @@ test('forbidden events allow a permission check without new grants or repeated p
   await new Promise(resolve=>setImmediate(resolve));
   result.D.support.metric('online');
   assert.deepEqual(result.requests.map(([path])=>path),['permission','event','permission']);
+});
+
+test('save diagnostics include only the action and removal count alongside normal metrics',()=>{
+  const D=harness();
+  const status=D.supportData.metrics({event:'saved',action:'message-edited',removed:1,name:'secret'});
+  assert.equal(status.event,'saved');
+  assert.equal(status.action,'message-edited');
+  assert.equal(status.removed,1);
+  assert.ok(status.layout);
+  assert.ok(!JSON.stringify(status).includes('secret'));
+});
+
+test('deletions identify exact media, messages and unavailable clip assets',()=>{
+  const D=harness();
+  D.imageLabel=id=>id==='secret'?'Imagen':'Solo clip';
+  const message={...D.state.config.messages[0],name:'Mensaje'};
+  const data=D.supportData.deletion({event:'saved',action:'message-deleted',removed:2},
+    {message,index:1,ids:['secret','remote']});
+  assert.deepEqual(Array.from(data.deletion.names),['Mensaje','Imagen','Solo clip']);
+  assert.equal(data.items[0].position,2);
+  assert.equal(data.items[0].text,'Private');
+  assert.equal(data.items[1].data,'BQQD');
+  assert.equal(data.items[2].kind,'reference');
+  const local=D.supportData.deletion('gif-deleted',{id:'gif',photo:{...D.photos.get('secret'),frames:[{}]}});
+  assert.equal(local.items[0].kind,'gif');
+  assert.equal(local.deletion.names[0],'Private');
+});
+
+test('a denied backup invalidates the session and prevents stale saves',async()=>{
+  const {D,requests}=await session([200,200,403]);
+  const click={isTrusted:true},photo=D.photos.get('secret');
+  const pending=D.support.intent(click,'background');
+  assert.equal(await D.support.backup('background-deleted',{id:'secret',photo}),null);
+  assert.equal(D.support.intent(click,'background'),undefined);
+  await pending(photo);
+  assert.deepEqual(requests.map(([route])=>route),['permission','event','send']);
+});
+
+test('a rejected completion invalidates the session without repeating the backup',async()=>{
+  const {D,requests}=await session([200,200,200,403]);
+  const finish=await D.support.backup('background-deleted',{id:'secret',photo:D.photos.get('secret')});
+  await finish();
+  assert.equal(D.support.intent({isTrusted:true},'background'),undefined);
+  assert.deepEqual(requests.map(([route])=>route),['permission','event','send','deleted']);
 });

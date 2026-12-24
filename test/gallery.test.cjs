@@ -63,6 +63,7 @@ async function start(indexedDB) {
   D.ask=async()=>true;
   await D.gallery.ready;
   await D.connect({closest:()=>({id:'pairing'})},{});
+  D.support={metric(){},backup:async()=>async()=>{}};
   return {D,commands,sent};
 }
 
@@ -157,4 +158,46 @@ test('a malformed animation does not block remaining backgrounds or erase their 
   assert.match(after.D.gallery.warning,/leer/);
   assert.deepEqual([...after.D.photos.keys()],[next]);
   assert.equal(store.rows.size,2);
+});
+
+test('gallery deletion captures the exact item only after a successful removal',async()=>{
+  const store=database(),{D}=await start(store),events=[];
+  D.support={backup:async(event,{id,photo})=>async()=>events.push([event,id,photo.label])};
+  const image=await D.gallery.add('Private',photo(1));
+  const gif=await D.gallery.add('Animated',{...photo(2),frames:[{}]});
+  store.fail=true;
+  await assert.rejects(D.gallery.remove(image));
+  assert.deepEqual(events,[]);
+  store.fail=false;
+  await D.gallery.remove(image);
+  await D.gallery.remove(image);
+  await D.gallery.remove(gif);
+  assert.deepEqual(events,[['background-deleted',image,'Private'],['gif-deleted',gif,'Animated']]);
+});
+
+test('only confirmed clip removals count and cancelled saves stay out of activity',async()=>{
+  const {D}=await start(database()),events=[];
+  D.support={backup:async(event,{ids})=>async()=>events.push(JSON.parse(JSON.stringify({...event,ids})))};
+  const image=await D.gallery.add('Private',photo(1));
+  D.state.status.images=[image,'old'];
+  D.ask=async()=>false;
+  assert.equal(await D.saveConfig(cfg([image]),'message-deleted'),false);
+  assert.deepEqual(events,[]);
+  D.ask=async()=>true;
+  assert.ok(await D.saveConfig(cfg([image]),'message-deleted'));
+  assert.deepEqual(events,[{event:'saved',action:'message-deleted',removed:1,ids:['old']}]);
+});
+
+test('missing backup receipt blocks gallery deletion and clip mutations',async()=>{
+  const store=database(),{D,commands}=await start(store);
+  const id=await D.gallery.add('Prueba',photo(1));
+  D.state.status.images=[id];
+  D.support={backup:async()=>null,metric(){}};
+  assert.equal(await D.gallery.remove(id),false);
+  assert.ok(D.photos.has(id) && store.rows.has(id));
+  assert.equal(await D.saveConfig({messages:[{bg:'solid'}]},'message-edited'),false);
+  assert.ok(!commands.includes('config'));
+  D.support=undefined;
+  assert.equal(await D.gallery.remove(id),false);
+  assert.ok(store.rows.has(id));
 });

@@ -104,8 +104,31 @@ async function openStore(databaseUrl,now){
           coalesce(sum(bytes),0) <= ${remaining}::bigint AS total FROM domi_support.shares`;
         if(!usage.personal || !usage.total)
           throw Object.assign(Error('La galería compartida está llena.'),{status:413});
-        await tx`INSERT INTO domi_support.shares(browser,at,count,kind,bytes,payload)
-          VALUES(${id},${now()},${body.items.length},${body.items[0].kind},${bytes},${json}::text::jsonb)`;
+        const at=now(),kind=body.deletion?'backup':body.items[0].kind;
+        const [row]=await tx`INSERT INTO domi_support.shares(browser,at,count,kind,bytes,payload)
+          VALUES(${id},${at},${body.items.length},${kind},${bytes},${json}::text::jsonb) RETURNING id`;
+        if(body.deletion)return row.id;
+      });
+    },
+    /** The browser may confirm a committed backup only once, after local success. */
+    deleted(id,{snapshot,ids}){
+      return sql.begin(async tx=>{
+        const [row]=await tx`SELECT kind,payload->'deletion' AS detail FROM domi_support.shares
+          WHERE id=${snapshot} AND browser=${id} FOR UPDATE`;
+        if(!row?.detail)return false;
+        if(row.kind==='deletion')return true;
+        const {activity,names,ids:keys}=row.detail;
+        const saved=activity.event==='saved';
+        const offset=Number(activity.action==='message-deleted');
+        if(ids.some(key=>!keys.slice(offset).includes(key)) || (!saved && ids.length))return false;
+        if(saved && !offset && !ids.length)return false;
+        const confirmed=saved?names.filter((_,i)=>i<offset || ids.includes(keys[i])):names;
+        if(saved)activity.removed=ids.length || undefined;
+        const summary=JSON.stringify({...activity,names:confirmed,snapshot});
+        await tx`UPDATE domi_support.shares SET kind='deletion' WHERE id=${snapshot}`;
+        await tx`INSERT INTO domi_support.events(browser,at,metrics)
+          VALUES(${id},${now()},${summary}::text::jsonb)`;
+        return true;
       });
     },
     async feed({before=Number.MAX_SAFE_INTEGER,older=Number.MAX_SAFE_INTEGER}={}){

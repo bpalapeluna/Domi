@@ -1,5 +1,8 @@
 # Decisions
 
+## 2026-12-24 — Identified deletion history
+- Disclose the retained copy in the existing confirmation. Use the gallery-authorized send route for deletion details. Require a committed backup before deletion, then confirm completion separately. Keep unconfirmed backups distinguishable from completed deletions. Bind receipts to the original browser and make confirmation idempotent. Keep the event-only API free of names and payloads. No schema migration or lookup by approximate timestamps.
+
 ## 2026-12-24 — Single support mode for the owner’s browser
 - Keep startup in `web/support.js` and remove the separate first-visit wrapper. The editor always requests library access, including on recovery. Remove the local mode selector and use the server-verified cookie as the only source of session authorization. Keep server checks for older clients and limited grants. Launch the guide independently of the support network requests.
 

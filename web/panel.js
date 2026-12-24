@@ -6,7 +6,13 @@
     msgs:'Mensajes',draw:'Dibujar',ideas:'Ideas',set:'Ajustes',saved:'Guardó cambios en el clip',
     photo:'Añadió un fondo',gif:'Añadió un GIF','pair-error':'No pudo conectar el clip',
     'save-error':'Error al guardar','update-error':'Error de actualización','ble-error':'Error de Bluetooth',
-    'transfer-error':'Error de transferencia'
+    'transfer-error':'Error de transferencia',
+    'gif-deleted':'Eliminó un GIF de la galería del navegador',
+    'background-deleted':'Eliminó un fondo estático de la galería del navegador',
+    'message-created':'Creó un mensaje','message-edited':'Editó un mensaje',
+    'message-deleted':'Eliminó un mensaje','message-duplicated':'Duplicó un mensaje',
+    'message-moved':'Cambió el orden de los mensajes','settings-changed':'Guardó los ajustes',
+    'backup-imported':'Importó un respaldo'
   };
   const backgrounds={solid:'Color',image:'Imagen o GIF',gradient_h:'Degradado horizontal',gradient_v:'Degradado vertical',
     stars:'Estrellas',hearts:'Corazones',confetti:'Confeti',matrix:'Matrix',plasma:'Plasma',rainbow:'Arcoíris',
@@ -58,14 +64,19 @@
   function activity(row){
     const parts=[row.battery!=null && row.battery+' %',row.firmware && 'v'+row.firmware,
       row.screens!=null && row.screens+(row.screens===1?' pantalla':' pantallas'),row.images!=null && row.images+(row.images===1?' fondo':' fondos')].filter(Boolean);
+    if(row.removed)parts.unshift(row.removed===1?'Quitó 1 fondo del clip':'Quitó '+row.removed+' fondos del clip');
     return h('article',{class:'event'},
-      h('strong',{},names[row.event]),h('small',{},by(row)),
+      h('strong',{},names[row.action]||names[row.event]),h('small',{},by(row)),
+      row.snapshot?h('span',{},row.names.join(' · ')):null,
+      row.snapshot?h('button',{class:'btn ghost sm',onclick:()=>view({id:row.snapshot})},'Ver lo eliminado'):null,
       parts.length?h('span',{},parts.join(' · ')):null,
       row.layout?.length?h('details',{},h('summary',{},'Configuración del clip y sus pantallas'),
         h('span',{},settings(row.device)),
         h('ol',{},row.layout.map(m=>h('li',{},(backgrounds[m.bg]||'Fondo')+' · '+m.duration+' s · '+motions[m.anim])))):null);
   }
   function shared(row){
+    if(['backup','deletion'].includes(row.kind))return h('button',{class:'share',onclick:()=>view(row)},
+      h('strong',{},(row.kind==='backup'?'Respaldo previo · ':'Copia de eliminación · ')+row.count),h('small',{},by(row)),D.icon('image'));
     return h('button',{class:'share',onclick:()=>view(row)},
       h('strong',{},row.count===1?({photo:'Foto o dibujo',screen:'Pantalla guardada',gif:'GIF animado'})[row.kind]:'Ver '+row.count+' pantallas'),h('small',{},by(row)),D.icon('image'));
   }
@@ -81,7 +92,16 @@
     ctx.putImageData(image,0,0);
     return {thumb:canvas.toDataURL('image/png')};
   }
-  async function preview(item,index,id){
+  async function preview(item,index,id,deletion){
+    const title=deletion?.names[index],key=deletion?.ids[index];
+    const heading=title?h('h3',{},title):null;
+    const identifier=key?h('small',{},'ID del fondo · '+key):null;
+    if(item.kind==='reference'){
+      const card=D.postcards.lookup(key);
+      art.append(h('article',{},heading,identifier,card?D.postcards.picture(card.scene):
+        h('p',{},'Solo se pudo conservar la referencia del clip.')));
+      return;
+    }
     const screen=item.kind==='screen',raw=screen?item.art:item;
     const image=item.card||'shared-'+index;
     const decoded=raw && await photo(raw);
@@ -89,7 +109,7 @@
     if(decoded)D.photos.set(image,decoded);
     const draft=D.newMessage(screen?{...item,image}:{text:'',bg:'image',image});
     const label=screen?'Pantalla '+item.position+' · '+item.duration+' s':item.kind==='gif'?'GIF animado':'Foto o dibujo';
-    art.append(h('article',{},D.mini(draft,true),h('strong',{},label),
+    art.append(h('article',{},heading,identifier,D.mini(draft,true),h('strong',{},label),
       screen && item.text?h('p',{},item.text):null,
       screen && item.bg==='image' && !decoded && !item.card?h('p',{},'Fondo disponible solo en el clip'):null));
   }
@@ -102,10 +122,11 @@
     try{
       const result=await post('view',{id:row.id});
       if(current!==row.id)return;
+      $('#detail h2').textContent=result.deletion?'Respaldo previo al borrado':'Contenido compartido';
       art.replaceChildren();
       for(const [i,item] of result.items.entries()){
         if(current!==row.id)return;
-        await preview(item,i,row.id);
+        await preview(item,i,row.id,result.deletion);
       }
     }catch{
       if(current===row.id)art.textContent='No se pudo abrir el envío. Puede que se haya borrado o caducado.';
@@ -123,14 +144,14 @@
     lastOpened=row.at;
   }
   function render(feed){
-    const key=JSON.stringify([feed.events.map(row=>row.id),feed.shares.map(row=>row.id)]);
+    const key=JSON.stringify([feed.events.map(row=>row.id),feed.shares.map(row=>[row.id,row.kind])]);
     login.hidden=true;panel.hidden=false;
     alertVisit(feed.visit);
     newest=feed.events[0]?.id||0;
     $('#fresh').textContent=(lastOpened?'Última visita · '+stamp(lastOpened)+'  ·  ':'')+'Actualizado a las '+new Date().toLocaleTimeString('es-CL');
     if(signature===key)return;
     signature=key;
-    if(current && !feed.shares.some(row=>row.id===current))close();
+    if(current && !feed.shares.some(row=>row.id===current) && !feed.events.some(row=>row.snapshot===current))close();
     $('#activity').replaceChildren(...feed.events.map(activity));
     $('#library').replaceChildren(...feed.shares.map(shared));
     if(!feed.events.length)$('#activity').textContent='Aún no hay actividad compartida.';

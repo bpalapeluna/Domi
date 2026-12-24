@@ -24,20 +24,23 @@
 
   // ---- playlist ----
   /** Applies fn to a copy of the config and saves it. */
-  async function mutate(fn) {
+  async function mutate(action,fn,deleted) {
     const next = D.clone(state.config);
     fn(next);
     next.current = Math.max(0, Math.min(next.current, next.messages.length - 1));
-    await D.saveConfig(next);
+    await D.saveConfig(next,action,deleted);
   }
-  const move = (i, d) => mutate((c) => { [c.messages[i], c.messages[i + d]] = [c.messages[i + d], c.messages[i]]; });
+  const move = (i, d) => mutate('message-moved',(c) => { [c.messages[i], c.messages[i + d]] = [c.messages[i + d], c.messages[i]]; });
   const dup = (i) => {
     if (state.config.messages.length >= MAX) return D.toast('Máximo 20 mensajes: borra alguno primero', 'err');
-    return mutate((c) => { const m = D.clone(c.messages[i]); m.name = (m.name + ' copia').slice(0, 24); c.messages.splice(i + 1, 0, m); });
+    return mutate('message-duplicated',(c) => { const m = D.clone(c.messages[i]); m.name = (m.name + ' copia').slice(0, 24); c.messages.splice(i + 1, 0, m); });
   };
   async function del(i) {
     if (state.config.messages.length <= 1) return D.toast('Debe quedar al menos un mensaje', 'err');
-    if (await D.ask(`¿Borrar «${state.config.messages[i].name}»?`, 'Borrar', true)) mutate((c) => { c.messages.splice(i, 1); });
+    const message=state.config.messages[i];
+    if(!await D.ask(`¿Borrar «${message.name}»?`,'Borrar',true))return;
+    if(state.config?.messages[i]!==message)return;
+    await mutate('message-deleted',c=>c.messages.splice(i,1),{message,index:i});
   }
   async function show(i) {
     if (await D.api('action', { cmd:'goto', i })) D.toast('Mostrándose en el clip');

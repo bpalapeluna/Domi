@@ -175,7 +175,7 @@
     if (isNew && cfg.messages.length >= 20) return D.toast('Máximo 20 mensajes: borra alguno primero', 'err');
     draft.name = draft.name.trim().slice(0, 24) || D.stripEmoji(draft.text).replace(/\s+/g, ' ').slice(0, 24) || 'Mensaje';
     if (isNew) { cfg.messages.push(draft); idx = cfg.messages.length - 1; } else cfg.messages[idx] = draft;
-    if (!(await D.saveConfig(cfg))) return;
+    if (!(await D.saveConfig(cfg,isNew?'message-created':'message-edited'))) return;
     share?.(state.config.messages[idx],idx);
     dirty = false;
     close(idx);

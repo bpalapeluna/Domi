@@ -10,7 +10,7 @@
     clearTimeout(timer);
     timer=setTimeout(async()=>{
       if (current!==state.config || !(state.trial || state.online)) return;
-      if (await D.saveConfig(current)) D.toast(state.trial ? 'Ajustes de prueba guardados' : 'Ajustes guardados');
+      if (await D.saveConfig(current,'settings-changed')) D.toast(state.trial ? 'Ajustes de prueba guardados' : 'Ajustes guardados');
     },350);
   };
   const section = (t, ...c) => h('section', { class: 'sec' }, h('h3', {}, t), ...c);
@@ -57,7 +57,7 @@
     for (const key of ['rotation', 'cycle', 'order', 'sleepMin', 'current'])
       if (key in o) next[key] = o[key];
     next.messages = o.messages.map(m => D.newMessage(m));
-    if (await D.saveConfig(next)) { build(); D.toast('Respaldo importado'); }
+    if (await D.saveConfig(next,'backup-imported')) { build(); D.toast('Respaldo importado'); }
   }
 
   const action = (cmd, lab, q) => h('button', { class: 'btn ghost', onclick: async () => { if (await D.ask(q, lab, true)) { const r = await D.api('action', { cmd }); if (r) D.toast(cmd === 'sleep' ? 'Buenas noches' : 'Reiniciando…'); } } }, lab);
