@@ -25,13 +25,14 @@ pnpm --silent exec node -p "require('node:crypto').randomBytes(32).toString('bas
 
 ## Verification
 
+- For Dokploy, set `HOST=0.0.0.0` and `PORT=8080` in the service environment. Route the domain to HTTP container port 8080. Check for `Listening on 0.0.0.0:8080` after redeploying. Loopback prevents Traefik from reaching the service.
 - Look for `Gift editor on port 8080 with support panel.` in the server logs. Open `/soporte` and sign in with `PANEL_PASSWORD`. Restarting the service invalidates this session. Password rotation requires a restart.
 - Use a separate test profile and dummy content. The editor enables diagnostics and the gallery automatically on first visit, with no on-page control. Add a sample background and verify one new visit and one shared item. There is no API route to withdraw or delete; confirm instead that deleting the grant row directly in PostgreSQL removes it from the panel on refresh while the local background remains.
 - Open the guide, seek in a film and check `/firmware/latest.json`. Never flash a clip as part of this deployment check.
 
 ## Local development
 
-Use Node 22.23.2, the pinned pnpm version, and a disposable PostgreSQL database. Export the variables directly or copy `.env.example` to an untracked `.env` for local development. Runtime variables take precedence. The Docker build excludes this file. If support is disabled, check the startup log for missing or invalid settings or a PostgreSQL error code. Set production variables through the hosting service. Change `PUBLIC_ORIGIN` to `http://127.0.0.1:8080`. The default listener is loopback. For a non-Docker service behind a trusted proxy, set `HOST=0.0.0.0` and route to `PORT` (default 8080). Keep the service port private.
+Use Node 22.23.2, the pinned pnpm version, and a disposable PostgreSQL database. Export the variables directly or copy `.env.example` to an untracked `.env` for local development. Runtime variables take precedence. The Docker build excludes this file. If support is disabled, check the startup log for missing or invalid settings or a PostgreSQL error code. Set production variables through the hosting service. Change `PUBLIC_ORIGIN` to `http://127.0.0.1:8080`. Local development defaults to loopback. With NODE_ENV=production or the Docker /.dockerenv marker, the default is 0.0.0.0. An explicit HOST takes precedence. For a non-Docker service behind a trusted proxy, set `HOST=0.0.0.0` and route to `PORT` (default 8080). Keep the service port private.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -46,5 +47,5 @@ The PostgreSQL integration tests use a temporary Docker container on loopback, n
 
 - The owner sees browser numbers. A public gift URL provides no proof of the visitor's identity. The console is read-only with respect to the clip. It polls every six seconds while open. Desktop [notifications](https://developer.mozilla.org/en-US/docs/Web/API/Notification/requestPermission_static) require a supported browser, explicit owner permission and an open signed-in tab. Browser background throttling can delay delivery.
 - Files stay local while being opened, adjusted or canceled. A shared save sends the fitted 240 × 135 representation or the compressed loop. The service receives neither original files nor arbitrary browsing or keystroke records. Initial diagnosis covers visits, sections, saves, selected error categories and clip metrics. Technical event names and payloads are allowlisted.
-- Records are kept indefinitely and there is no withdrawal or deletion route (`/ayuda/stop` and `/ayuda/clear` do not exist). The only way to stop a browser's grant or remove its rows is deleting them directly in PostgreSQL (`domi_support.grants`, cascading to `events` and `shares`). Restrict backups and set their retention separately.
+- Records are kept indefinitely and there is no withdrawal or deletion route (`/ayuda/stop` and `/ayuda/clear` do not exist). Remove a grant and its history directly in PostgreSQL (`domi_support.grants`, cascading to `events` and `shares`). Deleting rows does not permanently disable the client. After a 401, an active browser registers once with its previous scope and verifies the new cookie. Only the rejected diagnostic event is retried. A 403 never triggers registration. Restrict backups and set their retention separately.
 - The service accepts at most 64 active browser grants, 64 MiB of serialized shares per browser and 512 MiB overall. The support gallery is temporary and independent of the browser's own gallery. Do not use it as a backup.

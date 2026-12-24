@@ -31,3 +31,8 @@ test('environment alone enables support with a root slash',{skip:!available()},a
   t.after(db.close);
   assert.match(await startup({DATABASE_URL:db.create('startup')}),/with support panel/);
 });
+
+test('production accepts proxy connections and honors an explicit host',async()=>{
+  assert.match(await startup({NODE_ENV:'production',DATABASE_URL:''}),/Listening on 0\.0\.0\.0:\d+/);
+  assert.match(await startup({NODE_ENV:'production',HOST:'127.0.0.1',DATABASE_URL:''}),/Listening on 127\.0\.0\.1:\d+/);
+});

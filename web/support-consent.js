@@ -1,4 +1,4 @@
-/** Self-monitoring only: no on-page control. Enables diagnostics and the gallery silently on first visit. */
+/** Self-monitoring only: first visit setup. */
 (() => {
   if(document.documentElement.dataset.support!=='1')return;
   let controller,ready;
@@ -18,7 +18,6 @@
       ready=done;
       if(first)autoStart();
       else next();
-    },
-    display(){}
+    }
   };
 })();

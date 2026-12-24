@@ -150,9 +150,14 @@ module.exports={createService};
 if(require.main===module){
   process.umask(0o077);
   loadDefaults();
-  const {PUBLIC_ORIGIN:origin,PANEL_PASSWORD:password,DATABASE_URL:databaseUrl,PORT='8080',HOST='127.0.0.1'}=process.env;
+  const {PUBLIC_ORIGIN:origin,PANEL_PASSWORD:password,DATABASE_URL:databaseUrl,PORT='8080',HOST,NODE_ENV}=process.env;
+  const deployed=NODE_ENV==='production' || require('node:fs').existsSync('/.dockerenv');
+  const host=HOST?.trim() || (deployed?'0.0.0.0':'127.0.0.1');
   createService({origin,password,databaseUrl}).then(server=>{
-    server.listen(Number(PORT),HOST,()=>console.log('Gift editor on port '+PORT+
-      (server.supportEnabled?' with support panel.':' without support. Configure and restart to enable.')));
+    server.listen(Number(PORT),host,()=>{
+      const {address,port}=server.address();
+      const status=server.supportEnabled?' with support panel.':' without support. Configure and restart to enable.';
+      console.log('Gift editor on port '+port+status+' Listening on '+address+':'+port);
+    });
   });
 }

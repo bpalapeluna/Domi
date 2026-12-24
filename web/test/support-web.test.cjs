@@ -100,3 +100,48 @@ test('the web directory is a standalone deployment with its own runtime and depe
   assert.match(read('.env.example'),/^DATABASE_URL=$/m);
   assert.match(read('.dockerignore'),/^\*\*$/m);
 });
+
+/** Simulate expired cookies, parallel requests and a second tab renewing first. */
+async function session(saved,codes,parallel=false){
+  const D=harness(),requests=[],messages=[];
+  D.state.online=false;
+  D.on=()=>{};
+  D.toast=text=>messages.push(text);
+  const context={D,document:{hidden:false,documentElement:{dataset:{support:'1'}}},
+    window:{addEventListener(){}},setTimeout,clearTimeout,AbortController,
+    localStorage:{getItem:()=>saved,setItem:(_,value)=>{saved=value;}},
+    fetch:async(path,init)=>{
+      requests.push([path.slice(7),JSON.parse(init.body)]);
+      const status=codes.shift()??200;
+      return {ok:status===200,status,json:async()=>({library:!saved.endsWith('tech')})};
+    }};
+  for(const file of ['support-consent','support'])
+    runInNewContext(readFileSync(__dirname+'/../'+file+'.js','utf8'),context);
+  D.support.start(()=>{});
+  if(parallel)D.support.metric('offline');
+  await new Promise(resolve=>setImmediate(resolve));
+  return {D,requests,paths:requests.map(([path])=>path),messages,saved};
+}
+
+test('stale grant renews once and verifies scope before retrying the visit',async()=>{
+  const result=await session('library',[401,200,200,200]);
+  assert.deepEqual(result.paths,['event','enable','permission','event']);
+  assert.equal(result.requests.at(-1)[1].event,'visit');
+  assert.equal(result.D.support.library(),true);
+  assert.deepEqual(result.messages,[]);
+});
+
+test('parallel failures share recovery and a conflicting registration requires verification',async()=>{
+  const result=await session('tech',[401,401,409,200,200],true);
+  assert.deepEqual(result.paths,['event','event','enable','permission','event']);
+  assert.equal(result.requests[2][1].library,false);
+  assert.equal(result.saved,'tech');
+});
+
+test('expired preferences recover, disabled and forbidden sessions stay inactive',async()=>{
+  assert.deepEqual((await session('expired-tech',[])).paths,['enable','permission','event']);
+  assert.deepEqual((await session('off',[])).paths,[]);
+  assert.deepEqual((await session('library',[403])).paths,['event']);
+  assert.deepEqual((await session('library',[401,200,200,401])).paths,['event','enable','permission','event']);
+  assert.deepEqual((await session('library',[401,200,401])).paths,['event','enable','permission']);
+});

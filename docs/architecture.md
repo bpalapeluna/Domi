@@ -11,7 +11,7 @@ flowchart LR
   Owner[pnpm release on owner Mac] -->|Signed metadata and application| Git[GitHub push]
   Git -->|Automatic deployment| Host
   Host[HTTPS site] -->|Standalone editor| Welcome[Gift scene and letter]
-  Host -->|Configured Node service| Decision[Optional support choice]
+  Host -->|Configured Node service| Decision[Support session setup]
   Decision --> Welcome
   Welcome -->|First visit or help| Guide[Six clip tutorials]
   Model[Offline 3D studio] -->|MP4 and JPEG| Host
@@ -90,7 +90,7 @@ flowchart LR
 
 ### Optional support API and PostgreSQL schema
 
-The web directory is an independent Node package. `web/server/server.cjs` serves `web/index.html` and maps `/soporte` to `web/soporte.html`. `web/server/static.cjs` restricts HTTP access to browser assets, approved public folders and these page routes. The Node service adds `data-support="1"` to the root HTML only when initialized. `web/support-consent.js` enables diagnostics and the gallery automatically on first visit, silently and with no on-page control. `web/support.js` checks the local `domi.support.v1` choice and uses a separate HttpOnly grant cookie. There is no withdrawal or deletion route; delete rows directly in PostgreSQL. With support disabled the editor has no marker and makes no support calls.
+The web directory is an independent Node package. `web/server/server.cjs` serves `web/index.html` and maps `/soporte` to `web/soporte.html`. `web/server/static.cjs` restricts HTTP access to browser assets, approved public folders and these page routes. The Node service adds `data-support="1"` to the root HTML only when initialized. `web/support-consent.js` enables diagnostics and the gallery automatically on first visit, without prompting. A 401 on an active session cancels outstanding requests and triggers one automatic registration with the saved scope. An expired scope from the earlier client also recovers on startup. A 409 requires matching server permission before resuming. Only the failed diagnostic event is retried once. Media is never replayed. A 403 pauses the session and an explicit off state remains disabled. `web/support.js` checks the local `domi.support.v1` choice and uses a separate HttpOnly grant cookie. There is no withdrawal or deletion route; delete rows directly in PostgreSQL. With support disabled the editor has no marker and makes no support calls.
 
 ```mermaid
 flowchart LR
@@ -101,6 +101,8 @@ flowchart LR
   Save -->|POST send| Service
   Service --> DB[(Private PostgreSQL schema)]
   Panel[Authenticated owner at /soporte] -->|Read feed and individual sends| Service
+  Service -->|401 on active session| Recover[Register once with saved scope]
+  Recover -->|Verify cookie and scope| Grant
   Admin[Direct SQL delete] -.-> DB
 ```
 
@@ -127,7 +129,7 @@ The private `domi_support` schema uses integer identity keys and server timestam
 
 ## Deployment
 
-- The hosting service uses `web/` as its complete build context and discovers `web/Dockerfile` there. The image installs its own locked dependencies and serves the existing domain on internal port 8080. Provide `PUBLIC_ORIGIN`, `PANEL_PASSWORD` and `DATABASE_URL` at runtime. Both pnpm and Docker use the same entry point. Local .env defaults are optional and never override runtime values. The server strips one trailing slash from PUBLIC_ORIGIN before exact origin checks. See the [web deployment guide](../web/README.md). The optional `web/support.compose.yaml` uses the same build context.
+- The hosting service uses `web/` as its complete build context and discovers `web/Dockerfile` there. The image installs its own locked dependencies and serves the existing domain on internal port 8080. Provide `PUBLIC_ORIGIN`, `PANEL_PASSWORD` and `DATABASE_URL` at runtime. Both pnpm and Docker use the same entry point. HOST overrides the default binding of 0.0.0.0 in production or Docker (/.dockerenv) and 127.0.0.1 in local development. The startup log reports the bound address and port. Local .env defaults are optional and never override runtime values. The server strips one trailing slash from PUBLIC_ORIGIN before exact origin checks. See the [web deployment guide](../web/README.md). The optional `web/support.compose.yaml` uses the same build context.
 
 - Bump `mediaVersion` in `web/guide.js` when replacing a film or poster. Run `pnpm exec node tools/web-assets.cjs` after changing scripts or stylesheets. It updates the `?v=` keys in `web/index.html` with the first 12 hex digits of the file hashes. `pnpm test` checks them. For a local preview run `pnpm --dir web install --frozen-lockfile` and `pnpm --dir web start` on loopback. Never expose the source directory with an unrestricted static server.
 - Photo import in `web/draw.js` decodes local files with `createImageBitmap`. The image element fallback and gallery thumbnails use `data:` URLs, which the host allows in `img-src`. Opening or adjusting a photo stays local. Shared gallery saves use only the prepared representation.

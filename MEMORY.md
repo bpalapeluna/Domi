@@ -168,3 +168,15 @@
 ## 2026-12-23 — Environment-only web startup
 - The optional file warning obscured an independent setup failure. Reproduced the generic error with a trailing slash in PUBLIC_ORIGIN. Normalize the root slash, load local defaults only when available and report specific validation failures without exposing values. Keep the existing password bounds and origin checks.
 - Verified pnpm start without .env against disposable PostgreSQL and all 93 tests. The deployed configuration and exact production failure remain unverified.
+
+## 2026-12-23 — Proxy connectivity
+- Traefik routed the public request to the expected HTTP port 8080 but returned 502. Reproduced a refused connection from a second Docker container when starting Node without HOST. Default to all IPv4 interfaces in Docker or production, honor explicit HOST and log the actual socket.
+- The same isolated container probe returned HTTP 200 after the change. Production binding remains unverified pending redeployment.
+
+## 2026-12-24 — Support session recovery
+- Rejected visits previously displayed a permission expiry warning for both 401 and 403 and permanently stored off. Pause the affected session, distinguish invalid cookies from forbidden requests and allow manual reconnection through Settings. Confirm server scope before resuming and never replay missed saves.
+- Verified 96 tests and a local Chromium session with disposable PostgreSQL, stale local state and no cookie. The deployed site served the earlier client. No production writes.
+
+## 2026-12-24 — Automatic recovery after database replacement
+- Supersedes manual reconnection. A stale cookie after a database reset caused 401. Cancel concurrent requests, register once using the saved scope, verify the new cookie and retry only the rejected diagnostic event. Never replay media, escalate scope or renew on 403. Existing off states remain off. Deleting a grant removes its rows but an active browser can register again.
+- All 97 tests passed. Chromium retained the old cookie while a local server switched to a fresh disposable PostgreSQL database. Observed event 401, enable 200, permission 200, event 200, then a single successful event on reload. No production writes.

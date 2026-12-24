@@ -21,7 +21,6 @@
     generation++;
     inflight.forEach(controller=>controller.abort());
     last='';
-    ui.display();
   }
   async function post(route,body={}){
     const controller=new AbortController();
@@ -46,25 +45,35 @@
     disable('off');
     return false;
   }
-  function failed(error,version,content){
+  /** Stop concurrent requests before replacing a stale grant. Never replay media. */
+  function recover(scope,event){
+    disable('off');
+    const version=generation;
+    register(scope==='library').then(ready=>{
+      if(ready && event)metric(event,false);
+    }).catch(error=>{
+      if(version===generation)console.warn('Support recovery failed',error.status||error.name);
+    });
+  }
+  function failed(error,version,{content=false,event,retry=true}){
     if(version!==generation)return;
     if(error.status===401 || error.status===403){
-      remember('off');
-      disable('off');
-      return D.toast('El permiso caducó.','info');
+      if(content)D.toast('Se guardó aquí, pero no se sincronizó.','info');
+      if(error.status===401 && retry && choice()===mode)return recover(mode,event);
+      return disable('off');
     }
     if(content)return D.toast('Se guardó aquí, pero no se sincronizó.','err');
     if(!warned)D.toast('El diagnóstico no llegó al panel. Puedes seguir usando el clip.','info');
     warned=true;
   }
 
-  function metric(event){
+  function metric(event,retry=true){
     if(!canSend() || document.hidden)return;
     const info=data.metrics(event), signature=JSON.stringify(info);
     if(event==='sync' && signature===last)return;
     if(event==='sync')last=signature;
     const version=generation;
-    post('event',info).then(()=>{warned=false;}).catch(e=>failed(e,version,false));
+    post('event',info).then(()=>{warned=false;}).catch(e=>failed(e,version,{event,retry}));
   }
 
   /** Capture intent at the visible button press. Recheck scope after asynchronous BLE/encoding. */
@@ -77,26 +86,33 @@
         const item=kind==='screen'?data.screen(value,index):data.background(value);
         await post('send',{items:[item]});
         return version===generation;
-      }catch(error){failed(error,version,true);}
+      }catch(error){failed(error,version,{content:true});}
     };
   }
 
-  async function enable(withLibrary){
+  async function register(withLibrary){
     if(active())return;
-    if(!remember('off'))throw Error('El navegador bloquea el almacenamiento.');
+    const version=generation, saved=choice();
+    if(!saved && !remember('off'))throw Error('El navegador bloquea el almacenamiento.');
     try{
       await post('enable',{version:1,diagnostics:true,library:withLibrary});
-      const result=await post('permission');
-      if(result.library!==withLibrary)throw Error('El permiso no coincide.');
     }catch(error){
-      if(error.status===409)throw Error('Ya existe un registro activo para este navegador.');
-      throw Error('No se pudo activar. Revisa tu conexión y las cookies.');
+      if(error.status!==409)throw error;
     }
-    mode=withLibrary?'library':'tech';
-    if(!remember(mode))throw Error('El navegador bloquea el almacenamiento.');
-    ui.display();
-    metric('visit');
-    if(state.online)metric('online');
+    // A conflict can mean the cookie survived a local storage reset.
+    if(version!==generation)return;
+    const result=await post('permission');
+    if(version!==generation || choice()!==(saved || 'off'))return;
+    if(result.library!==withLibrary)throw Error('El permiso del panel no coincide con el de este navegador.');
+    const next=withLibrary?'library':'tech';
+    if(!remember(next))throw Error('El navegador bloquea el almacenamiento.');
+    mode=next;
+    return true;
+  }
+  async function enable(withLibrary){
+    if(!await register(withLibrary))return;
+    metric('visit',false);
+    if(state.online)metric('online',false);
   }
   const actions={enable,mode:()=>mode};
   function start(done){
@@ -104,6 +120,7 @@
     if(['library','tech'].includes(saved))mode=saved;
     ui.mount(actions,!saved,done);
     if(active())metric('visit');
+    if(saved==='expired-tech' || saved==='expired-library')recover(saved.slice(8),'visit');
   }
   window.addEventListener('storage',event=>{
     if((!event.key || event.key===key) && choice()!==mode)disable('off');
