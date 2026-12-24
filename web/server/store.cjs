@@ -1,4 +1,5 @@
 /** The database role owns a dedicated schema. Keep credentials out of HTTP responses and logs. */
+const {ConfigurationError}=require('./config.cjs');
 const postgres=require('postgres').default;
 const {randomBytes,createHash}=require('node:crypto');
 const {event,selection}=require('./schema.cjs');
@@ -35,11 +36,11 @@ async function migrate(sql){
 
 /** Validate the TLS mode without passing potentially sensitive driver options from a URL. */
 function connection(databaseUrl){
-  const url=new URL(databaseUrl);
-  if(!['postgresql:','postgres:'].includes(url.protocol) || !url.hostname || url.pathname.length<2)
-    throw Error('Invalid DATABASE_URL');
+  const url=URL.parse(databaseUrl);
+  if(!url || !['postgresql:','postgres:'].includes(url.protocol) || !url.hostname || url.pathname.length<2)
+    throw new ConfigurationError('Invalid DATABASE_URL. Include the PostgreSQL host and database name.');
   const mode=url.searchParams.get('sslmode');
-  if(mode && !['require','verify-full','disable'].includes(mode))throw Error('Unsupported sslmode');
+  if(mode && !['require','verify-full','disable'].includes(mode))throw new ConfigurationError('Unsupported DATABASE_URL sslmode. Use require, verify-full or disable.');
   url.search='';
   return postgres(url.href,{max:4,connect_timeout:5,query_timeout:8,idle_timeout:30,
     ssl:mode && mode!=='disable'?{rejectUnauthorized:true}:false,prepare:false,onnotice:()=>{}});

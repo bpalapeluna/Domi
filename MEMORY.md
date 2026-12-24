@@ -164,3 +164,7 @@
 - Current state of the support panel: no consent dialog, no on-page control, no API withdrawal route, indefinite history. The only way to stop or delete a browser's data is a direct `DELETE` on `domi_support.grants` (cascades to `events`/`shares`).
 - Also reworded the three remaining error-path toasts that still said "Palape"/"compartir" (`support-data.js`'s `screen()` guard, `support.js`'s network-failure and sync-failure toasts) to generic text. No file loaded by `index.html` mentions Palape or sharing anymore; only `panel.js` (served solely at `/soporte`) does.
 - Verified all 78 project tests and 13 web tests pass after rewriting the affected assertions.
+
+## 2026-12-23 — Environment-only web startup
+- The optional file warning obscured an independent setup failure. Reproduced the generic error with a trailing slash in PUBLIC_ORIGIN. Normalize the root slash, load local defaults only when available and report specific validation failures without exposing values. Keep the existing password bounds and origin checks.
+- Verified pnpm start without .env against disposable PostgreSQL and all 93 tests. The deployed configuration and exact production failure remain unverified.

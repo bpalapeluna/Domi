@@ -1,6 +1,6 @@
 # TODO
 
-[WIP] high: Await owner review of the independent web deployment and private panel. Use web/ as the entire source directory. Set PostgreSQL and panel credentials in the hosting environment. Verified 78 project tests, 13 web tests, Docker recreation and simulated GATT in Chrome and WebKit. Production deployment remains pending. [web/Dockerfile, web/.env.example, web/server/, web/test/, web/README.md]
+[WIP] high: Await owner review of the independent web deployment and private panel. Use web/ as the entire source directory. Set PostgreSQL and panel credentials in the hosting environment. Check the new startup diagnostic on redeploy without .env. Verified 78 project tests, 15 web tests, Docker recreation and simulated GATT in Chrome and WebKit. Production deployment remains pending. [web/Dockerfile, web/.env.example, web/server/, web/test/, web/README.md]
 
 [] high: Await owner review of the 90 × 60 mm pixel-art box label with the title removed. Use this single label in place of the printed guide cards. The PNG and five A4 raster tests decoded to the gift homepage. Check the physical print at actual size. [output/imagegen/domi-box-90x60.png, output/pdf/domi-box-a4.pdf]
 

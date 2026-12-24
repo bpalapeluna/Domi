@@ -2,7 +2,7 @@
   "name": "domi-web",
   "private": true,
   "scripts": {
-    "start": "node --env-file-if-exists=.env server/server.cjs",
+    "start": "node server/server.cjs",
     "test": "node --test test/*.test.cjs",
     "test:postgres": "DOMI_REQUIRE_DB_TESTS=1 node --test test/*.test.cjs"
   },

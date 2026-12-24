@@ -12,7 +12,7 @@ The existing editor is `index.html`. The service maps `/soporte` to `soporte.htm
 
 1. Provision a dedicated PostgreSQL database with a private connection string. Use a dedicated role with CONNECT and CREATE on this database so it can create and own the `domi_support` schema. The app creates tables and indexes at startup. No superuser or extensions are required. Use a private network between the services and restrict database access to the web service.
 2. In the web service's secret or environment settings, use [.env.example](.env.example) as the template. Keep credentials out of the repository, frontend, public files, request logs and browser build variables. The database URL must include the database name. URL-encode special characters in the user and password.
-3. Set `PUBLIC_ORIGIN` to `https://domi.aguasiquique.cl` with no path or trailing slash. Set `DATABASE_URL` to the PostgreSQL connection URI. Use `?sslmode=verify-full` for TLS with a matching hostname and trusted certificate. The service also enforces certificate verification for `require`. A URI with no TLS mode or `sslmode=disable` uses plain TCP and is appropriate only inside an isolated trusted network. Other query parameters are discarded. Use a direct connection.
+3. Set `PUBLIC_ORIGIN` to `https://domi.aguasiquique.cl` with no path (one trailing slash is accepted). Set `DATABASE_URL` to the PostgreSQL connection URI. Use `?sslmode=verify-full` for TLS with a matching hostname and trusted certificate. The service also enforces certificate verification for `require`. A URI with no TLS mode or `sslmode=disable` uses plain TCP and is appropriate only inside an isolated trusted network. Other query parameters are discarded. Use a direct connection.
 4. Generate an independent random `PANEL_PASSWORD` (32–256 characters) and save it in a password manager. Run the following locally, away from shared logs.
 
 ```sh
@@ -31,7 +31,7 @@ pnpm --silent exec node -p "require('node:crypto').randomBytes(32).toString('bas
 
 ## Local development
 
-Use Node 22.23.2, the pinned pnpm version, and a disposable PostgreSQL database. From this directory copy `.env.example` to an untracked `.env` for local development. The Docker build excludes this file. Set production variables through the hosting service. Change `PUBLIC_ORIGIN` to `http://127.0.0.1:8080`. The default listener is loopback. For a non-Docker service behind a trusted proxy, set `HOST=0.0.0.0` and route to `PORT` (default 8080). Keep the service port private.
+Use Node 22.23.2, the pinned pnpm version, and a disposable PostgreSQL database. Export the variables directly or copy `.env.example` to an untracked `.env` for local development. Runtime variables take precedence. The Docker build excludes this file. If support is disabled, check the startup log for missing or invalid settings or a PostgreSQL error code. Set production variables through the hosting service. Change `PUBLIC_ORIGIN` to `http://127.0.0.1:8080`. The default listener is loopback. For a non-Docker service behind a trusted proxy, set `HOST=0.0.0.0` and route to `PORT` (default 8080). Keep the service port private.
 
 ```sh
 pnpm install --frozen-lockfile

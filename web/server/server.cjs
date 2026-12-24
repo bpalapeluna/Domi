@@ -5,12 +5,8 @@ const {openStore}=require('./store.cjs');
 const {check,fields,integer}=require('./schema.cjs');
 const {serve}=require('./static.cjs');
 
-const validateOrigin=origin=>{
-  const url=new URL(origin);
-  const local=['127.0.0.1','localhost','[::1]'].includes(url.hostname);
-  if(url.origin!==origin || !(url.protocol==='https:' || local && url.protocol==='http:'))
-    throw Error('Set PUBLIC_ORIGIN to the exact HTTPS origin without a path.');
-};
+const {ConfigurationError,settings,loadDefaults}=require('./config.cjs');
+
 function reply(res,status,data){
   res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});
   res.end(JSON.stringify(data));
@@ -115,11 +111,8 @@ function apiHandler({origin,password,now},store){
   };
 }
 
-async function configure({origin,password,databaseUrl,now=Date.now}){
-  if(!origin||!password||!databaseUrl)return;
-  validateOrigin(origin);
-  if(!password || password.length<32 || password.length>256)
-    throw Error('Set PANEL_PASSWORD to a private random value of 32 to 256 characters.');
+async function configure(options){
+  const {origin,password,databaseUrl,now}=settings(options);
   const store=await openStore(databaseUrl,now);
   return {api:apiHandler({origin,password,now},store),close:store.close};
 }
@@ -127,7 +120,9 @@ async function configure({origin,password,databaseUrl,now=Date.now}){
 /** The public editor must remain usable during initial setup or a failed DB connection. */
 async function createService(options){
   const support=await configure(options).catch(error=>{
-    console.error('Support disabled. Check PUBLIC_ORIGIN, PANEL_PASSWORD and PostgreSQL.',error.code||error.name);
+    const reason=error instanceof ConfigurationError ? error.message :
+      'PostgreSQL connection or initialization failed ('+(error.code||error.name)+').';
+    console.error('Support disabled.',reason);
   });
   const server=http.createServer({requestTimeout:20000,headersTimeout:10000},async(req,res)=>{
     res.setHeader('Cache-Control','private, no-store');
@@ -154,6 +149,7 @@ async function createService(options){
 module.exports={createService};
 if(require.main===module){
   process.umask(0o077);
+  loadDefaults();
   const {PUBLIC_ORIGIN:origin,PANEL_PASSWORD:password,DATABASE_URL:databaseUrl,PORT='8080',HOST='127.0.0.1'}=process.env;
   createService({origin,password,databaseUrl}).then(server=>{
     server.listen(Number(PORT),HOST,()=>console.log('Gift editor on port '+PORT+
