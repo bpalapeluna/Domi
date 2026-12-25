@@ -231,3 +231,8 @@
 
 ## 2026-12-24 — Gallery copy
 - Removed the technical clip transfer hint below the gallery button and refreshed the draw.js hash. The button label and transfer behavior remain unchanged. All 111 tests passed locally.
+
+## 2026-12-24 — Remove the display protector from the clip guide
+- The green tab in the reference photos belonged to the disposable screen film. Removed its single mesh from `tools/guide/model.mjs`, regenerated all six videos and posters with the existing exporter and refreshed the web cache keys. The printed cards and firmware were left unchanged.
+- Challenge: H.264 compression can change pixels away from a small edit. Reproduced the previous twelve files byte for byte, then compared the new encoder inputs against the original model with only the tab hidden. All 1,200 frames and six posters matched exactly. A separate render with the tab shadow disabled explained the longer shadow in eleven frames of the clamp rotation.
+- Verified identical frame timestamps, durations, 1120 × 672 resolution and 24 fps. All 111 tests passed. Local Chrome loaded each poster, played and sought through all six videos at 390 and 1366 px. No deployment.

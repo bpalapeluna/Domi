@@ -163,7 +163,6 @@ export function build(parent,display) {
   circuits(board);
   box(board,rubber,-4.72,0,1.85,31.92,18.75,2.53,.56);
   box(board,surface(0x151929,.52,.22),-5.37,0,3.12,29.23,17.24,.34,.13);
-  box(board,surface(0x25847e),-17.45,11.44,2.95,5.72,6.55,.22,.1);
   mesh(board,new T.PlaneGeometry(26.5,14.91),new T.MeshBasicMaterial({map:display}),-5.13,0,3.32);
   battery(board);
   return {board,top:button(board,8.24),bottom:button(board,-8.24),cable:port(board),...clamp(board)};

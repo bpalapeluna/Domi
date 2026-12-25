@@ -5,7 +5,7 @@
   const progress=$('#timeline'), play=$('#play-film'), fail=$('#film-error');
   const next=$('#forward'), back=$('#back'), notice=$('#guide-notice');
   const supported=window.isSecureContext && !!navigator.bluetooth?.requestDevice;
-  const seenKey='domi.guide.seen', mediaVersion='?v=2';
+  const seenKey='domi.guide.seen', mediaVersion='?v=3';
   const steps=[
     ['wake','Enciende tu clip',
       'Pon la pantalla horizontal, con los botones a la derecha. Mantén presionado el <b>botón de arriba 1 segundo</b> y suelta cuando aparezca Rocco.'],
